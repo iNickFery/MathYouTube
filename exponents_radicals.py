@@ -1,9 +1,10 @@
+import numpy as np
 from manim import *
 
 # ==============================================================================
-# پالت رنگی و تنظیمات فونت
+# پالت رنگی (بک‌گراند مشکی عمیق + هاله نوری + شبکه محو) و تنظیمات فونت
 # ==============================================================================
-BG_COLOR = "#0D1117"
+BG_COLOR = "#000000"
 C_TEXT = "#F8FAFC"
 C_MUTED = "#94A3B8"
 C_BLUE = "#38BDF8"
@@ -11,13 +12,103 @@ C_AMBER = "#F59E0B"
 C_ROSE = "#F43F5E"
 C_EMERALD = "#10B981"
 C_PURPLE = "#A855F7"
-C_CARD = "#161B22"
+C_CARD = "#0B0F17"
+C_GRID = "#38BDF8"
 
 PERSIAN_FONT = "Vazirmatn"
 
 
 def fa_text(content: str, size: int = 34, color=C_TEXT, weight: str = "NORMAL") -> Text:
     return Text(content, font=PERSIAN_FONT, font_size=size, color=color, weight=weight)
+
+
+def build_radial_glow_image(width: int = 1920, height: int = 1080) -> ImageMobject:
+    """ساخت پس‌زمینه مشکی با هاله نوری نرم در مرکز و وینیت در گوشه‌ها (بدون باندینگ رنگی)"""
+    y, x = np.mgrid[0:height, 0:width].astype(np.float32)
+    nx = (x / (width - 1)) * 2.0 - 1.0
+    ny = (y / (height - 1)) * 2.0 - 1.0
+
+    # هاله اصلی نرم در مرکز که به سمت گوشه‌ها به مشکی خالص می‌رسد
+    r2_main = (nx * 0.95) ** 2 + (ny * 1.15) ** 2
+    glow_center = np.exp(-r2_main * 2.2)
+
+    # هاله فرعی بسیار ملایم برای عمق سینمایی
+    r2_accent = ((nx + 0.35) * 1.1) ** 2 + ((ny + 0.25) * 1.3) ** 2
+    glow_accent = np.exp(-r2_accent * 3.0) * 0.35
+
+    r = glow_center * 10.0 + glow_accent * 14.0
+    g = glow_center * 24.0 + glow_accent * 12.0
+    b = glow_center * 44.0 + glow_accent * 32.0
+
+    # دیترینگ ملایم برای حذف خطوط پله‌ای (Color Banding) در نمایشگرها و یوتیوب
+    rng = np.random.default_rng(42)
+    dither = rng.uniform(-0.5, 0.5, size=(height, width)).astype(np.float32)
+
+    pixels = np.zeros((height, width, 3), dtype=np.uint8)
+    pixels[:, :, 0] = np.clip(r + dither, 0, 255).astype(np.uint8)
+    pixels[:, :, 1] = np.clip(g + dither, 0, 255).astype(np.uint8)
+    pixels[:, :, 2] = np.clip(b + dither, 0, 255).astype(np.uint8)
+
+    bg_img = ImageMobject(pixels)
+    bg_img.stretch_to_fit_width(config.frame_width)
+    bg_img.stretch_to_fit_height(config.frame_height)
+    bg_img.move_to(ORIGIN)
+    bg_img.set_z_index(-100)
+    return bg_img
+
+
+def build_subtle_grid_layer(step: float = 1.0) -> VGroup:
+    """ساخت شبکه مختصاتی و نقطه‌ای برداری (شارپ در 8K) با محوشدگی تدریجی در گوشه‌ها"""
+    fw = config.frame_width
+    fh = config.frame_height
+    half_w = fw / 2.0
+    half_h = fh / 2.0
+
+    grid_group = VGroup()
+
+    x_vals = np.arange(-int(half_w), int(half_w) + 1, step)
+    y_vals = np.arange(-int(half_h), int(half_h) + 1, step)
+
+    # خطوط شبکه بسیار ظریف و محو
+    for x in x_vals:
+        falloff = float(np.exp(-((x / half_w) ** 2) * 1.4))
+        line = Line(
+            start=[x, -half_h, 0],
+            end=[x, half_h, 0],
+            stroke_color=C_GRID,
+            stroke_width=0.9,
+            stroke_opacity=0.055 * falloff,
+        )
+        grid_group.add(line)
+
+    for y in y_vals:
+        falloff = float(np.exp(-((y / half_h) ** 2) * 1.4))
+        line = Line(
+            start=[-half_w, y, 0],
+            end=[half_w, y, 0],
+            stroke_color=C_GRID,
+            stroke_width=0.9,
+            stroke_opacity=0.055 * falloff,
+        )
+        grid_group.add(line)
+
+    # نقاط ظریف روی تقاطع‌های شبکه با محوشدگی شعاعی به سمت لبه‌ها
+    for x in x_vals:
+        for y in y_vals:
+            r2 = (x / half_w) ** 2 + (y / half_h) ** 2
+            dot_opacity = float(0.18 * np.exp(-r2 * 1.8))
+            if dot_opacity > 0.015:
+                dot = Dot(
+                    point=[x, y, 0],
+                    radius=0.02,
+                    color=C_GRID,
+                    fill_opacity=dot_opacity,
+                    stroke_width=0,
+                )
+                grid_group.add(dot)
+
+    grid_group.set_z_index(-50)
+    return grid_group
 
 
 def make_factor_box(label: str, color=C_BLUE, width=1.05, height=0.8) -> VGroup:
@@ -42,7 +133,7 @@ def make_law_card(formula_tex: str, subtitle_fa: str, accent_color=C_BLUE, width
         stroke_color=accent_color,
         stroke_width=2.5,
         fill_color=C_CARD,
-        fill_opacity=0.95,
+        fill_opacity=0.92,
     )
     formula = MathTex(formula_tex, color=C_TEXT).scale(1.05).move_to(card.get_center() + UP * 0.25)
     sub = fa_text(subtitle_fa, size=22, color=accent_color).move_to(card.get_center() + DOWN * 0.48)
@@ -52,10 +143,15 @@ def make_law_card(formula_tex: str, subtitle_fa: str, accent_color=C_BLUE, width
 class BaseMathScene(Scene):
     def setup(self):
         self.camera.background_color = BG_COLOR
+        self.bg_glow = build_radial_glow_image()
+        self.bg_grid = build_subtle_grid_layer(step=1.0)
+        self.bg_mobjects = {self.bg_glow, self.bg_grid}
+        self.add(self.bg_glow, self.bg_grid)
 
     def clear_scene(self, run_time=0.7):
-        if self.mobjects:
-            self.play(*[FadeOut(m, shift=DOWN * 0.2) for m in self.mobjects], run_time=run_time)
+        fg_mobjects = [m for m in self.mobjects if m not in self.bg_mobjects]
+        if fg_mobjects:
+            self.play(*[FadeOut(m, shift=DOWN * 0.2) for m in fg_mobjects], run_time=run_time)
 
 
 # ==============================================================================
@@ -403,7 +499,7 @@ class Scene6UnifiedSummary(BaseMathScene):
         self.play(FadeIn(header, shift=DOWN * 0.2))
 
         left_bg = RoundedRectangle(
-            width=5.6, height=4.8, corner_radius=0.22, stroke_color=C_BLUE, stroke_width=2, fill_color=C_CARD, fill_opacity=0.95
+            width=5.6, height=4.8, corner_radius=0.22, stroke_color=C_BLUE, stroke_width=2, fill_color=C_CARD, fill_opacity=0.92
         )
         left_title = fa_text("قوانین توان", size=28, color=C_BLUE, weight="BOLD").move_to(left_bg.get_top() + DOWN * 0.5)
         left_items = VGroup(
@@ -415,7 +511,7 @@ class Scene6UnifiedSummary(BaseMathScene):
         left_col = VGroup(left_bg, left_title, left_items)
 
         right_bg = RoundedRectangle(
-            width=5.6, height=4.8, corner_radius=0.22, stroke_color=C_EMERALD, stroke_width=2, fill_color=C_CARD, fill_opacity=0.95
+            width=5.6, height=4.8, corner_radius=0.22, stroke_color=C_EMERALD, stroke_width=2, fill_color=C_CARD, fill_opacity=0.92
         )
         right_title = fa_text("قوانین رادیکال", size=28, color=C_EMERALD, weight="BOLD").move_to(right_bg.get_top() + DOWN * 0.5)
         right_items = VGroup(
