@@ -1,0 +1,145 @@
+name: Render Manim Video (8K 60fps Parallel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      quality:
+        description: "رزولوشن و نرخ فریم خروجی"
+        required: true
+        default: "8k60"
+        type: choice
+        options:
+          - 8k60
+          - 4k60
+          - 1080p60
+
+jobs:
+  # ============================================================================
+  # مرحله ۱: رندر موازی هر ۶ صحنه روی ۶ ورکر جداگانه
+  # ============================================================================
+  render_scenes:
+    name: Render ${{ matrix.out_name }} (${{ inputs.quality || '8k60' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    container:
+      image: manimcommunity/manim:stable
+      options: --user root
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - class: Scene1Intro
+            out_name: "01_intro"
+          - class: Scene2ProductRule
+            out_name: "02_product"
+          - class: Scene3ZeroAndNegative
+            out_name: "03_zero_negative"
+          - class: Scene4PowerOfPower
+            out_name: "04_power_of_power"
+          - class: Scene5RadicalsBridge
+            out_name: "05_radicals_bridge"
+          - class: Scene6UnifiedSummary
+            out_name: "06_summary"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Vazirmatn Persian font
+        run: |
+          python3 - << 'EOF'
+          import os, urllib.request, zipfile
+          font_dir = "/usr/local/share/fonts/vazirmatn"
+          os.makedirs(font_dir, exist_ok=True)
+          url = "https://github.com/rastikerdar/vazirmatn/releases/download/v33.003/vazirmatn-v33.003.zip"
+          zip_path = "/tmp/vazirmatn.zip"
+          urllib.request.urlretrieve(url, zip_path)
+          with zipfile.ZipFile(zip_path, "r") as z:
+              for member in z.namelist():
+                  if member.startswith("fonts/ttf/") and member.endswith(".ttf"):
+                      target = os.path.join(font_dir, os.path.basename(member))
+                      with z.open(member) as src, open(target, "wb") as dst:
+                          dst.write(src.read())
+          os.remove(zip_path)
+          EOF
+          fc-cache -fv
+          fc-list | grep -i vazir
+
+      - name: Configure manim.cfg for selected quality
+        run: |
+          QUALITY="${{ inputs.quality || '8k60' }}"
+          if [ "$QUALITY" = "8k60" ]; then
+            W=7680; H=4320; FPS=60
+          elif [ "$QUALITY" = "4k60" ]; then
+            W=3840; H=2160; FPS=60
+          else
+            W=1920; H=1080; FPS=60
+          fi
+
+          cat << EOF > manim.cfg
+          [CLI]
+          pixel_width = ${W}
+          pixel_height = ${H}
+          frame_rate = ${FPS}
+          background_color = #0D1117
+          disable_caching = True
+          flush_cache = True
+          progress_bar = none
+          EOF
+          cat manim.cfg
+
+      - name: Render scene with Manim
+        run: |
+          manim --disable_caching -o ${{ matrix.out_name }}.mp4 exponents_radicals.py ${{ matrix.class }}
+          mkdir -p dist
+          find media/videos -type f -name "${{ matrix.out_name }}.mp4" -exec mv {} dist/${{ matrix.out_name }}.mp4 \;
+          ls -lh dist/
+          rm -rf media
+
+      - name: Upload rendered part
+        uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.out_name }}
+          path: dist/${{ matrix.out_name }}.mp4
+          retention-days: 1
+
+  # ============================================================================
+  # مرحله ۲: چسباندن بدون افت کیفیت هر ۶ بخش و ساخت ویدیوی نهایی
+  # ============================================================================
+  merge_video:
+    name: Merge Final Video (${{ inputs.quality || '8k60' }})
+    needs: render_scenes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all rendered parts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+
+      - name: Ensure FFmpeg is available
+        run: |
+          command -v ffmpeg >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Concatenate parts losslessly
+        run: |
+          ls -lh parts/
+          rm -f concat_list.txt
+          for f in $(LC_ALL=C ls parts/*.mp4 | sort); do
+            echo "file '$f'" >> concat_list.txt
+          done
+          cat concat_list.txt
+
+          OUT_FILE="ExponentsAndRadicals_${{ inputs.quality || '8k60' }}.mp4"
+          ffmpeg -y -f concat -safe 0 -i concat_list.txt -c copy "$OUT_FILE"
+          ls -lh "$OUT_FILE"
+
+      - name: Upload final 8K video
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExponentsAndRadicals-${{ inputs.quality || '8k60' }}
+          path: ExponentsAndRadicals_*.mp4
+          retention-days: 7
