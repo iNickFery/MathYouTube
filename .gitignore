@@ -1,0 +1,8 @@
+media/
+dist/
+parts/
+__pycache__/
+*.pyc
+manim.cfg
+concat_list.txt
+*.mp4
