@@ -82,7 +82,7 @@ jobs:
           pixel_width = ${W}
           pixel_height = ${H}
           frame_rate = ${FPS}
-          background_color = #0D1117
+          background_color = #000000
           disable_caching = True
           flush_cache = True
           progress_bar = none
@@ -105,12 +105,13 @@ jobs:
           retention-days: 1
 
   # ============================================================================
-  # مرحله ۲: چسباندن بدون افت کیفیت هر ۶ بخش و ساخت ویدیوی نهایی
+  # مرحله ۲: چسباندن بدون افت کیفیت هر ۶ بخش + ساخت پیش‌نمایش سبک 480p 60fps
   # ============================================================================
   merge_video:
-    name: Merge Final Video (${{ inputs.quality || '8k60' }})
+    name: Merge Final Video & Build 480p60 Preview (${{ inputs.quality || '8k60' }})
     needs: render_scenes
     runs-on: ubuntu-latest
+    timeout-minutes: 120
 
     steps:
       - name: Download all rendered parts
@@ -137,9 +138,31 @@ jobs:
           ffmpeg -y -f concat -safe 0 -i concat_list.txt -c copy "$OUT_FILE"
           ls -lh "$OUT_FILE"
 
-      - name: Upload final 8K video
+      - name: Upload final full-quality video
         uses: actions/upload-artifact@v4
         with:
           name: ExponentsAndRadicals-${{ inputs.quality || '8k60' }}
-          path: ExponentsAndRadicals_*.mp4
+          path: ExponentsAndRadicals_${{ inputs.quality || '8k60' }}.mp4
+          retention-days: 7
+
+      - name: Create lightweight 480p 60fps preview
+        run: |
+          IN_FILE="ExponentsAndRadicals_${{ inputs.quality || '8k60' }}.mp4"
+          PREVIEW_FILE="ExponentsAndRadicals_preview_480p60.mp4"
+
+          ffmpeg -y -i "$IN_FILE" \
+            -vf "scale=-2:480:flags=lanczos" \
+            -r 60 \
+            -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p \
+            -movflags +faststart \
+            -c:a aac -b:a 128k \
+            "$PREVIEW_FILE"
+
+          ls -lh "$IN_FILE" "$PREVIEW_FILE"
+
+      - name: Upload lightweight 480p 60fps preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExponentsAndRadicals-preview-480p60
+          path: ExponentsAndRadicals_preview_480p60.mp4
           retention-days: 7
