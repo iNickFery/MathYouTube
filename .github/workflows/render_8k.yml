@@ -1,4 +1,4 @@
-name: Render Blackboard Marker Masterclass on Ubuntu 26.04 (10 Parallel Workers · 8K 60fps + Chalk SFX + 480p60 Preview)
+name: Render Pure-Black Marker Masterclass on Ubuntu 26.04 (10 Parallel Workers · 8K 60fps + Marker SFX + 480p60 Preview)
 
 on:
   workflow_dispatch:
@@ -13,9 +13,9 @@ on:
           - 4k60
           - 1080p60
       cinema_bloom:
-        description: "اعمال بافت لطیف ماژیک گچی روی تخته سیاه (FFmpeg Chalk Finish)"
+        description: "درخشش بسیار جزئی روی رنگ ماژیک‌ها (خاموش = مشکی خالص ۱۰۰٪ و سرعت بالاتر)"
         required: true
-        default: true
+        default: false
         type: boolean
       enable_sfx:
         description: "افکت‌های صوتی تخته سیاه (نوشتن گچ، پیانوی واقعی، گایگر و ووش)"
@@ -98,10 +98,10 @@ jobs:
           echo "/opt/studio-venv/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Install Modern Fonts (Vazirmatn Persian + Fira Math OpenType)
+      - name: Install Modern Fonts (Vazirmatn Persian + Ngaco English + Fira Math)
         run: |
           python3 - << 'EOF'
-          import os, urllib.request, zipfile
+          import os, re, shutil, subprocess, urllib.parse, urllib.request, zipfile
 
           # 1. فونت فارسی وزیرمتن (نسخه استاتیک TTF)
           vazir_dir = "/usr/local/share/fonts/vazirmatn"
@@ -116,8 +116,9 @@ jobs:
                       with z.open(member) as src, open(target, "wb") as dst:
                           dst.write(src.read())
           os.remove(zip_path)
+          print("Installed Vazirmatn Persian font.")
 
-          # 2. فونت مدرن اعداد و فرمول‌های ریاضی Fira Math (نسخه استاتیک OTF با دو منبع جایگزین)
+          # 2. فونت علائم ریاضی Fira Math (نسخه استاتیک OTF با دو منبع جایگزین)
           fira_dir = "/usr/local/share/fonts/firamath"
           os.makedirs(fira_dir, exist_ok=True)
           fira_target = os.path.join(fira_dir, "FiraMath-Regular.otf")
@@ -134,33 +135,130 @@ jobs:
                       downloaded = True
                       break
               except Exception as exc:
-                  print(f"Mirror failed ({u}): {exc}")
+                  print(f"FiraMath mirror failed ({u}): {exc}")
           assert downloaded, "Failed to download FiraMath-Regular.otf from all mirrors!"
 
-          # 3. فونت دست‌نویس ماژیکی Kalam برای اعداد انگلیسی و متغیرهای ریاضی روی تخته سیاه
-          kalam_dir = "/usr/local/share/fonts/kalam"
-          os.makedirs(kalam_dir, exist_ok=True)
-          kalam_target = os.path.join(kalam_dir, "Kalam-Regular.ttf")
-          kalam_urls = [
-              "https://raw.githubusercontent.com/google/fonts/main/ofl/kalam/Kalam-Regular.ttf",
-              "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/kalam/Kalam-Regular.ttf",
-          ]
-          kalam_ok = False
-          for u in kalam_urls:
-              try:
-                  urllib.request.urlretrieve(u, kalam_target)
-                  if os.path.getsize(kalam_target) > 40_000:
-                      print(f"Downloaded Kalam-Regular.ttf from {u} ({os.path.getsize(kalam_target)} bytes)")
-                      kalam_ok = True
-                      break
-              except Exception as exc:
-                  print(f"Kalam mirror failed ({u}): {exc}")
-          assert kalam_ok, "Failed to download Kalam-Regular.ttf from all mirrors!"
+          # 3. فونت انگلیسی Ngaco (اولویت ۱: پوشه fonts/ داخل مخزن | اولویت ۲: دانلود خودکار از ffonts.net/Ngaco.font)
+          ngaco_dir = "/usr/local/share/fonts/ngaco"
+          os.makedirs(ngaco_dir, exist_ok=True)
+
+          def _is_font_bytes(data: bytes) -> str | None:
+              if len(data) < 4096:
+                  return None
+              if data[:4] in (b"\x00\x01\x00\x00", b"true"):
+                  return ".ttf"
+              if data[:4] == b"OTTO":
+                  return ".otf"
+              return None
+
+          def _extract_font_from_blob(blob_path: str) -> str | None:
+              if not os.path.isfile(blob_path) or os.path.getsize(blob_path) < 4096:
+                  return None
+              # حالت الف: فایل ZIP
+              if zipfile.is_zipfile(blob_path):
+                  with zipfile.ZipFile(blob_path, "r") as z:
+                      font_members = [
+                          m for m in z.namelist()
+                          if m.lower().endswith((".ttf", ".otf"))
+                          and "__MACOSX" not in m
+                          and not os.path.basename(m).startswith(".")
+                      ]
+                      if font_members:
+                          preferred = [m for m in font_members if "ngaco" in os.path.basename(m).lower()]
+                          chosen = preferred[0] if preferred else font_members[0]
+                          ext = os.path.splitext(chosen)[1].lower()
+                          out_path = os.path.join(ngaco_dir, f"Ngaco{ext}")
+                          with z.open(chosen) as src, open(out_path, "wb") as dst:
+                              dst.write(src.read())
+                          return out_path
+              # حالت ب: فایل مستقیم TTF/OTF
+              with open(blob_path, "rb") as f:
+                  head = f.read(8192)
+              ext = _is_font_bytes(head)
+              if ext:
+                  out_path = os.path.join(ngaco_dir, f"Ngaco{ext}")
+                  shutil.copyfile(blob_path, out_path)
+                  return out_path
+              return None
+
+          ngaco_installed = None
+
+          # اولویت ۱: بررسی فایل فونت داخل پوشه fonts/ مخزن (اگر کاربر دستی گذاشته باشد)
+          if os.path.isdir("fonts"):
+              local_fonts = sorted(
+                  f for f in os.listdir("fonts")
+                  if f.lower().endswith((".ttf", ".otf")) and not f.startswith(".")
+              )
+              if local_fonts:
+                  pref = [f for f in local_fonts if "ngaco" in f.lower()]
+                  chosen = pref[0] if pref else local_fonts[0]
+                  ext = os.path.splitext(chosen)[1].lower()
+                  ngaco_installed = os.path.join(ngaco_dir, f"Ngaco{ext}")
+                  shutil.copyfile(os.path.join("fonts", chosen), ngaco_installed)
+                  print(f"Installed Ngaco font from repo fonts/{chosen} -> {ngaco_installed}")
+
+          # اولویت ۲: دانلود خودکار از https://www.ffonts.net/Ngaco.font
+          if not ngaco_installed:
+              ua = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+              page_url = "https://www.ffonts.net/Ngaco.font"
+              cookie_jar = "/tmp/ffonts_cookies.txt"
+              html_path = "/tmp/ngaco_page.html"
+
+              def _curl_fetch(url: str, out_file: str, referer: str = page_url) -> bool:
+                  cmd = [
+                      "curl", "-fsSL", "--max-time", "30",
+                      "-A", ua,
+                      "-H", f"Referer: {referer}",
+                      "-H", "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                      "-b", cookie_jar, "-c", cookie_jar,
+                      "-o", out_file,
+                      url,
+                  ]
+                  res = subprocess.run(cmd, capture_output=True, text=True)
+                  return res.returncode == 0 and os.path.isfile(out_file) and os.path.getsize(out_file) > 0
+
+              # دریافت صفحه اصلی برای ذخیره کوکی‌ها و استخراج لینک دقیق دانلود
+              candidate_urls = [
+                  "https://www.ffonts.net/Ngaco.font.zip",
+                  "https://www.ffonts.net/Ngaco.font.download",
+                  "https://www.ffonts.net/download/Ngaco.zip",
+              ]
+              if _curl_fetch(page_url, html_path, referer="https://www.ffonts.net/"):
+                  with open(html_path, "r", encoding="utf-8", errors="ignore") as hf:
+                      html = hf.read()
+                  found_links = re.findall(r'href=["\']([^"\']+)["\']', html, flags=re.IGNORECASE)
+                  scraped = []
+                  for href in found_links:
+                      low = href.lower()
+                      if any(k in low for k in (".zip", ".download", ".ttf", ".otf")) and ("ngaco" in low or "download" in low):
+                          full_u = urllib.parse.urljoin(page_url, href)
+                          if full_u not in scraped:
+                              scraped.append(full_u)
+                  # لینک‌های استخراج‌شده از HTML در اولویت اول قرار می‌گیرند
+                  candidate_urls = scraped + [u for u in candidate_urls if u not in scraped]
+
+              blob_path = "/tmp/ngaco_blob"
+              for u in candidate_urls:
+                  if os.path.exists(blob_path):
+                      os.remove(blob_path)
+                  print(f"Trying Ngaco download URL: {u}")
+                  if _curl_fetch(u, blob_path, referer=page_url):
+                      extracted = _extract_font_from_blob(blob_path)
+                      if extracted:
+                          ngaco_installed = extracted
+                          print(f"Successfully downloaded & extracted Ngaco -> {extracted} ({os.path.getsize(extracted)} bytes)")
+                          break
+
+          assert ngaco_installed and os.path.isfile(ngaco_installed), (
+              "Could not auto-download Ngaco from https://www.ffonts.net/Ngaco.font (the site may block GitHub Actions IPs). "
+              "Please download Ngaco.zip manually from https://www.ffonts.net/Ngaco.font and place the .ttf or .otf file "
+              "inside the `fonts/` folder in your repository, then re-run this workflow."
+          )
           EOF
           fc-cache -fv
-          fc-list : family | sort -u | grep -iE "vazir|fira|kalam|ibm plex" || true
+          fc-list : family | sort -u | grep -iE "vazir|ngaco|fira|ibm plex" || true
 
-      - name: Verify Ubuntu 26.04 Studio Stack & XeLaTeX Fira Math Pipeline
+      - name: Verify Ubuntu 26.04 Studio Stack & XeLaTeX Ngaco + Vazirmatn Pipeline
         run: |
           grep PRETTY_NAME /etc/os-release
           which python3 manim ffmpeg xelatex dvisvgm
@@ -170,11 +268,29 @@ jobs:
           manim --version
           python3 -c "import manim, numpy, scipy, matplotlib, PIL; print('ALL STUDIO LIBRARIES OK!')"
           python3 - << 'EOF'
+          import os
           from manim import MathTex, config
-          from exponents_radicals import MODERN_TEX_TEMPLATE
+          from exponents_radicals import (
+              BG_COLOR,
+              MODERN_TEX_TEMPLATE,
+              PERSIAN_FONT,
+              _find_ngaco_font,
+              _inspect_ngaco_capabilities,
+              fa_text,
+          )
+          ngaco_dir, ngaco_file = _find_ngaco_font()
+          assert ngaco_dir and ngaco_file, "Ngaco font not found!"
+          caps = _inspect_ngaco_capabilities(os.path.join(ngaco_dir, ngaco_file))
+          print(f"Ngaco font active: {ngaco_dir}{ngaco_file} | digits={caps[0]}, upper={caps[1]}, lower={caps[2]}, scale={caps[3]}")
+
           config.tex_template = MODERN_TEX_TEMPLATE
           m = MathTex(r"\frac{5^7}{5^4} + \left(\frac{2x^2}{y}\right)^3 + 2^{\frac{1}{2}} + \sqrt[n]{\frac{a}{b}} + 440\,\text{Hz}")
-          print("XeLaTeX + Kalam Marker + Fira Math Blackboard SVG compile OK! Submobjects:", len(m))
+          print("XeLaTeX + Ngaco + Fira Math SVG compile OK! Submobjects:", len(m))
+
+          t_fa = fa_text("معنای واقعی توان و رادیکال", size=34)
+          assert PERSIAN_FONT == "Vazirmatn", f"Expected Vazirmatn, got {PERSIAN_FONT}"
+          assert BG_COLOR == "#000000"
+          print(f"Pure-black ({BG_COLOR}) + Persian ({PERSIAN_FONT}) + English (Ngaco) check OK! Glyphs={len(t_fa)}")
           EOF
           rm -rf media
 
@@ -194,7 +310,7 @@ jobs:
           pixel_width = ${W}
           pixel_height = ${H}
           frame_rate = ${FPS}
-          background_color = #121417
+          background_color = #000000
           disable_caching = True
           flush_cache = True
           progress_bar = none
@@ -238,7 +354,7 @@ jobs:
             fi
 
             ffmpeg -y -i "$RAW" \
-              -filter_complex "[0:v]format=rgb24,split=2[base][dust_in];[dust_in]scale=${GW}:${GH}:flags=bilinear,curves=all='0/0 0.45/0 0.85/0.75 1/1',gblur=sigma=${SIGMA},scale=${W}:${H}:flags=bicubic[dust_up];[base][dust_up]blend=all_mode=screen:all_opacity=0.07,noise=alls=2:allf=t,format=yuv420p[vout]" \
+              -filter_complex "[0:v]format=rgb24,split=2[base][ink_in];[ink_in]scale=${GW}:${GH}:flags=bilinear,curves=all='0/0 0.45/0 0.90/0.85 1/1',gblur=sigma=${SIGMA},scale=${W}:${H}:flags=bicubic[ink_up];[base][ink_up]blend=all_mode=screen:all_opacity=0.06,format=yuv420p[vout]" \
               -map "[vout]" -map 0:a? \
               -c:v libx264 -preset fast -crf 17 \
               -c:a aac -ar 48000 -ac 2 -b:a 192k \
@@ -294,21 +410,21 @@ jobs:
           done
           cat concat_list.txt
 
-          OUT_FILE="ExponentsBlackboard_${{ inputs.quality || '8k60' }}.mp4"
+          OUT_FILE="ExponentsPureBlackMarker_${{ inputs.quality || '8k60' }}.mp4"
           ffmpeg -y -f concat -safe 0 -i concat_list.txt -c copy "$OUT_FILE"
           ls -lh "$OUT_FILE"
 
       - name: Upload final full-quality episode
         uses: actions/upload-artifact@v4
         with:
-          name: ExponentsBlackboard-${{ inputs.quality || '8k60' }}
-          path: ExponentsBlackboard_${{ inputs.quality || '8k60' }}.mp4
+          name: ExponentsPureBlackMarker-${{ inputs.quality || '8k60' }}
+          path: ExponentsPureBlackMarker_${{ inputs.quality || '8k60' }}.mp4
           retention-days: 7
 
       - name: Create lightweight 480p 60fps preview (with full audio)
         run: |
-          IN_FILE="ExponentsBlackboard_${{ inputs.quality || '8k60' }}.mp4"
-          PREVIEW_FILE="ExponentsBlackboard_preview_480p60.mp4"
+          IN_FILE="ExponentsPureBlackMarker_${{ inputs.quality || '8k60' }}.mp4"
+          PREVIEW_FILE="ExponentsPureBlackMarker_preview_480p60.mp4"
 
           ffmpeg -y -i "$IN_FILE" \
             -vf "scale=-2:480:flags=lanczos" \
@@ -323,6 +439,6 @@ jobs:
       - name: Upload lightweight 480p 60fps preview
         uses: actions/upload-artifact@v4
         with:
-          name: ExponentsBlackboard-preview-480p60
-          path: ExponentsBlackboard_preview_480p60.mp4
+          name: ExponentsPureBlackMarker-preview-480p60
+          path: ExponentsPureBlackMarker_preview_480p60.mp4
           retention-days: 7
