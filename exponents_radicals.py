@@ -3,14 +3,7 @@ import os
 import numpy as np
 from manim import *
 
-from vfx_engine import (
-    create_anamorphic_flare_rgba,
-    create_blackboard_surface_rgb,
-    create_complex_phase_wheel_rgba,
-    create_glow_orb_rgba,
-    create_radiation_ring_rgba,
-    create_soft_aura_rgba,
-)
+from vfx_engine import create_complex_phase_wheel_rgba
 from sfx_engine import (
     get_chalk_write,
     get_chord_swell,
@@ -23,53 +16,131 @@ from sfx_engine import (
 )
 
 # ==============================================================================
-# پالت ماژیک سفید و رنگی روی تخته سیاه مات (Blackboard & Chalk Marker Aesthetic)
+# پالت ماژیک سفید و رنگی زنده روی پس‌زمینه کاملاً مشکی (#000000)
+# (Pure Black #000000 + Authentic White & Colored Liquid-Chalk Marker Aesthetic)
 # ==============================================================================
-BG_COLOR = "#121417"    # ذغالی مات تخته سیاه (هماهنگ کامل با لبه‌های بافت تخته)
-C_SURFACE = "#1C1F24"   # سطح کمی روشن‌تر تخته (کلیدهای سیاه پیانو)
-C_HAIR = "#383A40"      # خطوط مویی و خطوط راهنمای محو روی تخته
-C_TEXT = "#F5F3EE"      # ماژیک سفید گچی (رنگ اصلی نوشتن)
-C_MUTED = "#A6A39B"     # غبار گچ خاکستری (متون و محورهای فرعی)
-C_DIM = "#5C5A55"       # گچ کمرنگ (عناصر غیرفعال و محور پایه)
+BG_COLOR = "#000000"    # مشکی کاملاً خالص (RGB 0, 0, 0)
+C_SURFACE = "#0D0D0F"   # بسیار تیره (فقط برای کلیدهای سیاه پیانو)
+C_HAIR = "#3A3A40"      # خطوط راهنمای ظریف
+C_TEXT = "#FFFFFF"      # ماژیک سفید خالص (رنگ اصلی نوشتن)
+C_MUTED = "#C7C7CC"     # ماژیک خاکستری روشن (توضیحات و محورهای فرعی)
+C_DIM = "#6E6E73"       # ماژیک خاکستری کمرنگ (خط محور پایه و اتم‌های واپاشیده)
 
-C_YELLOW = "#F7D774"    # ماژیک زرد گچی (رنگ اصلی تاکید)
-C_AMBER = "#F4A261"     # ماژیک نارنجی-هلویی گچی
-C_RED = "#EF767A"       # ماژیک قرمز مرجانی گچی (توان منفی و خط‌زدن)
-C_GREEN = "#7BD389"     # ماژیک سبز تخته‌ای (توان صفر، رادیکال، اتم‌ها)
-C_PURPLE = "#C39EF3"    # ماژیک بنفش یاسی گچی (توان گنگ، مکعب، مارپیچ)
-C_BLUE = "#7CC6FE"      # ماژیک آبی آسمانی گچی (استفاده محدود برای کنتراست)
+C_YELLOW = "#FFE14D"    # ماژیک زرد زنده
+C_AMBER = "#FFA047"     # ماژیک نارنجی گرم
+C_RED = "#FF5E6C"       # ماژیک قرمز مرجانی زنده
+C_GREEN = "#4FF084"     # ماژیک سبز زنده
+C_PURPLE = "#C98DFF"    # ماژیک بنفش زنده
+C_BLUE = "#5CC8FF"      # ماژیک آبی آسمانی (استفاده محدود برای کنتراست)
 
 PERSIAN_FONT = "Vazirmatn"
 FIRAMATH_DIR = "/usr/local/share/fonts/firamath/"
 FIRAMATH_FILE = "FiraMath-Regular.otf"
-KALAM_DIR = "/usr/local/share/fonts/kalam/"
-KALAM_FILE = "Kalam-Regular.ttf"
+NGACO_SEARCH_DIRS = [
+    "/usr/local/share/fonts/ngaco/",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts"),
+]
+
+
+def _find_ngaco_font() -> tuple[str, str] | tuple[None, None]:
+    """جستجوی خودکار فایل فونت Ngaco (.ttf یا .otf) در مسیر سیستم یا پوشه fonts/ مخزن."""
+    for d in NGACO_SEARCH_DIRS:
+        if not os.path.isdir(d):
+            continue
+        candidates = sorted(
+            f for f in os.listdir(d)
+            if f.lower().endswith((".ttf", ".otf")) and not f.startswith(".")
+        )
+        if not candidates:
+            continue
+        # اولویت با فایلی که نامش شامل ngaco باشد
+        preferred = [f for f in candidates if "ngaco" in f.lower()]
+        chosen = preferred[0] if preferred else candidates[0]
+        dir_with_slash = d if d.endswith("/") else d + "/"
+        return dir_with_slash, chosen
+    return None, None
+
+
+def _inspect_ngaco_capabilities(font_path: str) -> tuple[bool, bool, bool, float]:
+    """
+    بررسی دقیق جدول حروف (cmap) و مقیاس ارتفاع فونت Ngaco برای جلوگیری از مربع‌های خالی
+    و جلوگیری از روی هم افتادن صورت و مخرج در کسرها.
+    خروجی: (has_digits, has_upper, has_lower, recommended_scale)
+    """
+    has_digits, has_upper, has_lower, scale = True, True, True, 0.84
+    try:
+        from fontTools.ttLib import TTFont
+
+        tt = TTFont(font_path, lazy=True)
+        cmap = tt.getBestCmap() or {}
+        has_digits = all(ord(c) in cmap for c in "0123456789")
+        has_upper = all(ord(c) in cmap for c in "AVTNHz")
+        has_lower = all(ord(c) in cmap for c in "abmnxykpqstiz")
+
+        # تنظیم خودکار مقیاس بر اساس نسبت ارتفاع واقعی حروف به UPM فونت
+        upm = float(tt["head"].unitsPerEm) if "head" in tt else 1000.0
+        os2 = tt["OS/2"] if "OS/2" in tt else None
+        cap_h = float(getattr(os2, "sCapHeight", 0) or 0)
+        if cap_h > 0 and upm > 0:
+            ratio = cap_h / upm
+            # ارتفاع استاندارد Fira Math حدود 0.69 است؛ مقیاس را برای خوانایی در کسرها متعادل می‌کنیم
+            scale = max(0.74, min(0.94, round(0.60 / ratio, 2)))
+        tt.close()
+    except Exception:
+        pass
+    return has_digits, has_upper, has_lower, scale
 
 
 def build_modern_tex_template() -> TexTemplate:
     """
-    قالب XeLaTeX مخصوص استایل «ماژیک روی تخته سیاه»:
-    - اعداد انگلیسی (0-9) و حروف متغیرها (a, b, x, y, m, n) با فونت دست‌نویس ماژیکی Kalam
-    - علائم ریاضی (رادیکال، کسر، فلش، پرانتز) با فونت مدرن و هم‌ضخامت Fira Math
+    قالب XeLaTeX با ترکیب:
+    - Ngaco (از ffonts.net): برای اعداد انگلیسی و حروف لاتین (متغیرها و واحدها)
+    - Fira Math: برای علائم ریاضی (رادیکال، خط کسری، فلش، پرانتز)
     """
     has_fira = os.path.isfile(os.path.join(FIRAMATH_DIR, FIRAMATH_FILE))
-    has_kalam = os.path.isfile(os.path.join(KALAM_DIR, KALAM_FILE))
+    ngaco_dir, ngaco_file = _find_ngaco_font()
 
-    if has_fira and has_kalam:
-        preamble = (
-            "\\usepackage{amsmath}\n"
-            "\\usepackage{fontspec}\n"
-            "\\usepackage{unicode-math}\n"
-            f"\\setmainfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.84]\n"
-            f"\\setsansfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.84]\n"
-            f"\\setmathfont{{{FIRAMATH_FILE}}}[Path={FIRAMATH_DIR}]\n"
-            f"\\setmathfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.80, range=up/{{num,latin,Latin}}]\n"
-            f"\\setmathfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.80, range=it/{{latin,Latin}}]\n"
-        )
+    if has_fira and ngaco_dir and ngaco_file:
+        full_path = os.path.join(ngaco_dir, ngaco_file)
+        has_digits, has_upper, has_lower, ngaco_scale = _inspect_ngaco_capabilities(full_path)
+
+        up_ranges = []
+        if has_digits:
+            up_ranges.append("num")
+        if has_lower:
+            up_ranges.append("latin")
+        if has_upper:
+            up_ranges.append("Latin")
+
+        it_ranges = []
+        if has_lower:
+            it_ranges.append("latin")
+        if has_upper:
+            it_ranges.append("Latin")
+
+        lines = [
+            "\\usepackage{amsmath}",
+            "\\usepackage{fontspec}",
+            "\\usepackage{unicode-math}",
+            f"\\setmainfont{{{ngaco_file}}}[Path={ngaco_dir}, Scale={ngaco_scale}]",
+            f"\\setsansfont{{{ngaco_file}}}[Path={ngaco_dir}, Scale={ngaco_scale}]",
+            f"\\setmathfont{{{FIRAMATH_FILE}}}[Path={FIRAMATH_DIR}]",
+        ]
+        if up_ranges:
+            joined_up = ",".join(up_ranges)
+            lines.append(
+                f"\\setmathfont{{{ngaco_file}}}[Path={ngaco_dir}, Scale={ngaco_scale}, range=up/{{{joined_up}}}]"
+            )
+        if it_ranges:
+            joined_it = ",".join(it_ranges)
+            lines.append(
+                f"\\setmathfont{{{ngaco_file}}}[Path={ngaco_dir}, Scale={ngaco_scale}, range=it/{{{joined_it}}}]"
+            )
+
         return TexTemplate(
             tex_compiler="xelatex",
             output_format=".xdv",
-            preamble=preamble,
+            preamble="\n".join(lines) + "\n",
         )
 
     if has_fira:
@@ -94,17 +165,6 @@ MODERN_TEX_TEMPLATE = build_modern_tex_template()
 config.tex_template = MODERN_TEX_TEMPLATE
 
 
-def build_blackboard_backdrop() -> ImageMobject:
-    """لایه تخته سیاه مات استودیویی (۱.۸ برابر کادر برای زوم بدون لبه دوربین)."""
-    pixels = create_blackboard_surface_rgb(width=1920, height=1080)
-    board = ImageMobject(pixels)
-    board.stretch_to_fit_width(config.frame_width * 1.8)
-    board.stretch_to_fit_height(config.frame_height * 1.8)
-    board.move_to(ORIGIN)
-    board.set_z_index(-100)
-    return board
-
-
 def fa_text(
     content: str,
     size: int = 30,
@@ -112,74 +172,121 @@ def fa_text(
     weight: str = "NORMAL",
     max_width: float = 12.2,
 ) -> Text:
-    """تایپوگرافی مینیمال فارسی با فونت وزیرمتن و محافظ خودکار کادر"""
+    """
+    متن فارسی با فونت وزیرمتن (Vazirmatn) + مرتب‌سازی خودکار حروف از راست به چپ
+    تا انیمیشن Write دقیقاً از راست به چپ روی صفحه مشکی بنویسد.
+    """
     txt = Text(content, font=PERSIAN_FONT, font_size=size, color=color, weight=weight)
     if txt.width > max_width:
         txt.scale_to_fit_width(max_width)
+    if len(txt.submobjects) > 1:
+        txt.submobjects.sort(key=lambda m: -m.get_center()[0])
     return txt
 
 
+def marker_line(
+    start,
+    end,
+    color=C_TEXT,
+    stroke_width: float = 3.6,
+    wobble: float = 0.022,
+    seed: int = 7,
+    stroke_opacity: float = 1.0,
+) -> VMobject:
+    """خط دست‌کشیده با ماژیک (انحنای بسیار ظریف و طبیعی دست، بدون حس خط‌کش دیجیتال)."""
+    p0 = np.array(start, dtype=np.float64)
+    p1 = np.array(end, dtype=np.float64)
+    vec = p1 - p0
+    length = float(np.linalg.norm(vec))
+    if length < 1e-4:
+        return Line(p0, p1, stroke_color=color, stroke_width=stroke_width, stroke_opacity=stroke_opacity)
+    normal = np.array([-vec[1], vec[0], 0.0]) / length
+    rng = np.random.default_rng(seed)
+    n_pts = 9
+    pts = []
+    for k in range(n_pts):
+        u = k / (n_pts - 1)
+        # در ابتدا و انتها دقیقاً روی نقاط شروع و پایان می‌نشیند و در میانه لرزش لطیف دست دارد
+        amp = wobble * math.sin(math.pi * u) * (0.65 * math.sin(2.0 * math.pi * u + seed) + 0.35 * float(rng.uniform(-1.0, 1.0)))
+        pts.append(p0 + u * vec + amp * normal)
+    mob = VMobject(stroke_color=color, stroke_width=stroke_width, stroke_opacity=stroke_opacity)
+    mob.set_points_smoothly(pts)
+    return mob
+
+
 def make_chapter_whisper(title_fa: str, accent_color=C_YELLOW) -> VGroup:
-    """عنوان فوق‌مینیمال فصل در گوشه بالا-راست (بدون جعبه)"""
-    txt = fa_text(title_fa, size=20, color=C_MUTED, weight="NORMAL", max_width=8.5)
-    dot = Dot(radius=0.055, color=accent_color)
+    """عنوان مینیمال فصل در گوشه بالا-راست با خط کوچک ماژیکی"""
+    txt = fa_text(title_fa, size=21, color=C_MUTED, max_width=8.5)
+    dot = Dot(radius=0.065, color=accent_color)
     grp = VGroup(txt, dot).arrange(RIGHT, buff=0.18)
     grp.to_corner(UR, buff=0.45)
     return grp
 
 
 def make_example_tag(label_fa: str, accent_color=C_YELLOW) -> VGroup:
-    """برچسب خیلی ظریف و بدون جعبه برای مثال‌ها (مثال اول / مثال دوم)"""
-    txt = fa_text(label_fa, size=20, color=accent_color, weight="MEDIUM", max_width=4.0)
-    bar = Line(LEFT * 0.22, RIGHT * 0.22, stroke_color=accent_color, stroke_width=2.0)
+    """برچسب ماژیکی دست‌کشیده برای مثال‌ها (مثال اول / مثال دوم)"""
+    txt = fa_text(label_fa, size=21, color=accent_color, max_width=4.0)
+    bar = marker_line(LEFT * 0.24, RIGHT * 0.24, color=accent_color, stroke_width=3.2, wobble=0.014, seed=19)
     return VGroup(txt, bar).arrange(RIGHT, buff=0.18)
 
 
-def make_corner_brackets(width: float, height: float, color=C_HAIR, arm: float = 0.35, sw: float = 1.6) -> VGroup:
-    """چهار گوشه‌گیر مویی مدرن (جایگزین کادر بسته)"""
+def make_corner_brackets(width: float, height: float, color=C_HAIR, arm: float = 0.38, sw: float = 2.4) -> VGroup:
+    """چهار گوشه‌گیر دست‌کشیده با ماژیک"""
     hw, hh = width / 2.0, height / 2.0
     corners = VGroup()
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            c = np.array([sx * hw, sy * hh, 0.0])
-            p1 = c + np.array([-sx * arm, 0.0, 0.0])
-            p2 = c + np.array([0.0, -sy * arm, 0.0])
-            corners.add(Line(p1, c, stroke_color=color, stroke_width=sw))
-            corners.add(Line(c, p2, stroke_color=color, stroke_width=sw))
+    for idx, (sx, sy) in enumerate([(-1, -1), (-1, 1), (1, -1), (1, 1)]):
+        c = np.array([sx * hw, sy * hh, 0.0])
+        p1 = c + np.array([-sx * arm, 0.0, 0.0])
+        p2 = c + np.array([0.0, -sy * arm, 0.0])
+        corners.add(marker_line(p1, c, color=color, stroke_width=sw, wobble=0.012, seed=30 + idx))
+        corners.add(marker_line(c, p2, color=color, stroke_width=sw, wobble=0.012, seed=40 + idx))
     return corners
 
 
-def make_glow_orb(color_hex: str, diameter: float = 0.48, max_alpha: float = 0.78) -> ImageMobject:
-    orb = ImageMobject(create_glow_orb_rgba(color_hex, size=192, max_alpha=max_alpha))
-    orb.set_width(diameter)
-    return orb
+def make_glow_orb(color_hex: str, diameter: float = 0.34, max_alpha: float = 1.0) -> VGroup:
+    """نقطه ماژیک رنگی پررنگ و تمیز (بدون مه نئونی)."""
+    r = diameter * 0.34
+    ring = Circle(radius=r * 1.45, stroke_color=color_hex, stroke_width=2.6, stroke_opacity=0.85 * max_alpha, fill_opacity=0)
+    dot = Dot(radius=r * 0.85, color=color_hex, fill_opacity=max_alpha, stroke_width=0)
+    core = Dot(radius=r * 0.35, color=C_TEXT, fill_opacity=max_alpha, stroke_width=0)
+    return VGroup(ring, dot, core)
 
 
-def make_soft_aura(color_hex: str, width: float = 6.0, height: float = 2.4, max_alpha: float = 0.22) -> ImageMobject:
-    aura = ImageMobject(create_soft_aura_rgba(color_hex, width=384, height=192, max_alpha=max_alpha))
-    aura.stretch_to_fit_width(width)
-    aura.stretch_to_fit_height(height)
-    aura.set_z_index(-5)
-    return aura
+def make_soft_aura(color_hex: str, width: float = 6.0, height: float = 2.4, max_alpha: float = 0.85) -> VMobject:
+    """
+    حلقه دست‌کشیده با ماژیک دور فرمول‌های کلیدی (جایگزین واقعی برای مه نئونی):
+    مثل زمانی که مدرس با ماژیک رنگی یک دور آزاد و کمی نامتقارن دور نکته مهم می‌کشد!
+    """
+    rx, ry = width * 0.44, height * 0.44
+    angles = np.linspace(0.18, 2.0 * math.pi + 0.34, 28)
+    pts = []
+    for k, th in enumerate(angles):
+        u = k / (len(angles) - 1)
+        # کمی تغییر شعاع طبیعی مثل حرکت واقعی دست با ماژیک
+        dr = 1.0 + 0.035 * math.sin(2.0 * th + 0.5) + 0.022 * math.cos(3.0 * th)
+        spiral = 1.0 + 0.03 * (u - 0.5)
+        pts.append(np.array([rx * dr * spiral * math.cos(th), ry * dr * spiral * math.sin(th), 0.0]))
+    loop = VMobject(stroke_color=color_hex, stroke_width=3.6, stroke_opacity=min(0.92, max_alpha * 3.5))
+    loop.set_points_smoothly(pts)
+    loop.set_z_index(-2)
+    return loop
 
 
-def make_anamorphic_flare(color_hex: str, width: float = 9.0, height: float = 0.58) -> ImageMobject:
-    flare = ImageMobject(create_anamorphic_flare_rgba(color_hex, width=768, height=96, max_alpha=0.66))
-    flare.stretch_to_fit_width(width)
-    flare.stretch_to_fit_height(height)
-    flare.set_z_index(-2)
-    return flare
+def make_anamorphic_flare(color_hex: str, width: float = 8.4, height: float = 0.45) -> VGroup:
+    """دو خط ماژیک دست‌کشیده و پررنگ زیر تیتراژ (۱۰۰٪ برداری، تیز در 8K و روی مشکی خالص)."""
+    hw = width * 0.5
+    s1 = marker_line(LEFT * hw, RIGHT * hw, color=color_hex, stroke_width=5.4, wobble=0.045, seed=101)
+    s2 = marker_line(LEFT * (hw * 0.72) + DOWN * 0.14, RIGHT * (hw * 0.76) + DOWN * 0.12, color=color_hex, stroke_width=3.0, wobble=0.035, seed=202, stroke_opacity=0.82)
+    return VGroup(s1, s2)
 
 
 class StudioScene(MovingCameraScene):
-    """کلاس پایه دو‌بعدی تخته سیاه مات با دوربین متحرک و موتور صوتی"""
+    """کلاس پایه دو‌بعدی روی پس‌زمینه کاملاً مشکی (#000000) با استایل ماژیک و موتور صوتی"""
 
     def setup(self):
         config.tex_template = MODERN_TEX_TEMPLATE
         super().setup()
         self.camera.background_color = BG_COLOR
-        self.board_bg = build_blackboard_backdrop()
-        self.add(self.board_bg)
         self.camera.frame.save_state()
 
     def sfx(self, wav_path: str, offset: float = 0.0):
@@ -188,7 +295,6 @@ class StudioScene(MovingCameraScene):
 
     def clear_foreground(self, keep=None, run_time=0.8):
         keep_set = set(keep) if keep else set()
-        keep_set.add(self.board_bg)
         targets = [m for m in list(self.mobjects) if m not in keep_set]
         if targets:
             self.play(*[FadeOut(m, shift=DOWN * 0.14) for m in targets], run_time=run_time)
@@ -217,7 +323,7 @@ class StudioScene(MovingCameraScene):
         if law_mob.height > 1.12:
             law_mob.scale_to_fit_height(1.12)
         law_mob.to_edge(UP, buff=0.92)
-        hair = Line(LEFT * 4.8, RIGHT * 4.8, stroke_color=C_HAIR, stroke_width=1.4).next_to(law_mob, DOWN, buff=0.22)
+        hair = marker_line(LEFT * 4.8, RIGHT * 4.8, color=C_HAIR, stroke_width=2.6, wobble=0.02, seed=55).next_to(law_mob, DOWN, buff=0.22)
 
         # ۲. ساخت و هم‌اندازه‌سازی مثال اول و مثال دوم با محافظ ارتفاع کسر
         tag1 = make_example_tag("مثال اول", C_YELLOW)
@@ -241,7 +347,7 @@ class StudioScene(MovingCameraScene):
         else:
             block1 = VGroup(eq1, tag1)
 
-        sep = Line(LEFT * 4.6, RIGHT * 4.6, stroke_color=C_HAIR, stroke_width=1.0, stroke_opacity=0.65)
+        sep = marker_line(LEFT * 4.6, RIGHT * 4.6, color=C_HAIR, stroke_width=2.0, wobble=0.018, seed=66, stroke_opacity=0.75)
         sep.next_to(block1, DOWN, buff=0.28)
         sep.set_x(0.0)
 
@@ -282,7 +388,7 @@ class StudioScene(MovingCameraScene):
         self.wait(1.0)
 
         self.sfx(get_chalk_write(0.75, seed=11))
-        self.play(FadeIn(tag1, shift=LEFT * 0.15), Write(eq1[0]), run_time=1.0)
+        self.play(Write(tag1), Write(eq1[0]), run_time=1.05)
         self.wait(1.1)
         for i in range(1, len(ex1_parts)):
             if i == len(ex1_parts) - 1:
@@ -293,11 +399,11 @@ class StudioScene(MovingCameraScene):
             self.wait(1.15)
 
         if note1 is not None:
-            self.play(FadeIn(note1, shift=UP * 0.1), run_time=0.7)
+            self.play(Write(note1), run_time=0.9)
         self.wait(2.0)
 
         self.sfx(get_chalk_write(0.75, seed=23))
-        self.play(Create(sep), FadeIn(tag2, shift=LEFT * 0.15), Write(eq2[0]), run_time=1.05)
+        self.play(Create(sep), Write(tag2), Write(eq2[0]), run_time=1.1)
         self.wait(1.1)
         for i in range(1, len(ex2_parts)):
             if i == len(ex2_parts) - 1:
@@ -308,7 +414,7 @@ class StudioScene(MovingCameraScene):
             self.wait(1.15)
 
         if note2 is not None:
-            self.play(FadeIn(note2, shift=UP * 0.1), run_time=0.7)
+            self.play(Write(note2), run_time=0.9)
         self.wait(2.8)
 
         self.clear_foreground(keep=keep, run_time=0.8)
@@ -394,7 +500,7 @@ class Scene01TheParadox(StudioScene):
         self.wait(2.8)
 
         old_def = fa_text("تکرار ضرب یک عدد در خودش", size=28, color=C_MUTED).to_edge(DOWN, buff=0.85)
-        self.play(FadeIn(old_def, shift=UP * 0.16), run_time=1.0)
+        self.play(Write(old_def), run_time=1.2)
         self.wait(3.2)
 
         self.play(
@@ -415,7 +521,7 @@ class Scene01TheParadox(StudioScene):
             if f_mob.height > 1.25:
                 f_mob.scale_to_fit_height(1.25)
             f_mob.move_to([x, 0.36, 0])
-            hair = Line([x - 0.55, -0.62, 0], [x + 0.55, -0.62, 0], stroke_color=col, stroke_width=1.4, stroke_opacity=0.65)
+            hair = marker_line([x - 0.62, -0.62, 0], [x + 0.62, -0.62, 0], color=col, stroke_width=3.0, wobble=0.018, seed=10 + int(x + 10), stroke_opacity=0.90)
             w_mob = fa_text(fa_s, size=22, color=C_MUTED).move_to([x, -1.06, 0])
             m_items.add(VGroup(f_mob, hair, w_mob))
 
@@ -428,11 +534,13 @@ class Scene01TheParadox(StudioScene):
         self.play(*[m.animate.set_opacity(1.0) for m in m_items], run_time=0.9)
         self.wait(1.8)
 
-        slash = Line(
-            old_def.get_left() + LEFT * 0.3,
-            old_def.get_right() + RIGHT * 0.3,
-            stroke_color=C_RED,
-            stroke_width=3.6,
+        slash = marker_line(
+            old_def.get_left() + LEFT * 0.35 + DOWN * 0.06,
+            old_def.get_right() + RIGHT * 0.35 + UP * 0.06,
+            color=C_RED,
+            stroke_width=5.2,
+            wobble=0.04,
+            seed=77,
         )
         self.sfx(get_soft_thud())
         self.play(Create(slash), run_time=0.9)
@@ -450,7 +558,7 @@ class Scene01TheParadox(StudioScene):
             FadeOut(m_items[3][1]),
             FadeOut(m_items[3][2]),
             target_mystery.animate.move_to(ORIGIN + UP * 0.2).scale(1.42),
-            FadeIn(purple_aura),
+            Create(purple_aura),
             run_time=1.4,
         )
         self.wait(3.0)
@@ -463,9 +571,9 @@ class Scene01TheParadox(StudioScene):
         tagline = fa_text("شهود کامل به‌همراه مثال‌های کاربردی", size=24, color=C_YELLOW).next_to(flare, DOWN, buff=0.25)
 
         self.sfx(get_chord_swell("warm_d", 3.0))
-        self.play(FadeIn(ep_title, shift=DOWN * 0.22), run_time=1.3)
-        self.play(FadeIn(ep_sub, shift=UP * 0.16), FadeIn(flare, scale=0.78), run_time=1.2)
-        self.play(FadeIn(tagline, shift=UP * 0.16), run_time=1.0)
+        self.play(Write(ep_title), run_time=1.5)
+        self.play(Write(ep_sub), Create(flare), run_time=1.3)
+        self.play(Write(tagline), run_time=1.1)
         self.wait(4.2)
 
         self.clear_foreground(run_time=0.9)
@@ -500,16 +608,15 @@ class Scene02ProductQuotientLaws(StudioScene):
             s = scale_t.get_value()
             p0 = ref_line.n2p(0) + UP * 0.55
             p1 = ref_line.n2p(s) + UP * 0.55
-            bar = Line(p0, p1, stroke_color=C_YELLOW, stroke_width=4.8)
-            bar_glow = Line(p0, p1, stroke_color=C_AMBER, stroke_width=11, stroke_opacity=0.14)
+            bar = Line(p0, p1, stroke_color=C_YELLOW, stroke_width=6.2)
             ticks = VGroup()
             for k in range(0, 9):
                 pk = ref_line.n2p(s * (k / 8.0)) + UP * 0.55
                 h = 0.22 if k % 4 == 0 else (0.14 if k % 2 == 0 else 0.08)
                 col = C_TEXT if k % 4 == 0 else C_YELLOW
-                ticks.add(Line(pk + DOWN * h, pk + UP * h, stroke_color=col, stroke_width=1.8, stroke_opacity=0.85))
-            drop = DashedLine(p1, ref_line.n2p(s), color=C_MUTED, stroke_width=1.3)
-            return VGroup(bar_glow, bar, ticks, drop)
+                ticks.add(Line(pk + DOWN * h, pk + UP * h, stroke_color=col, stroke_width=2.4, stroke_opacity=0.92))
+            drop = DashedLine(p1, ref_line.n2p(s), color=C_MUTED, stroke_width=1.8)
+            return VGroup(bar, ticks, drop)
 
         elastic_space = always_redraw(get_elastic_space)
 
@@ -609,13 +716,13 @@ class Scene02ProductQuotientLaws(StudioScene):
         mother_law = MathTex(r"a^{x + y}", r"=", r"a^x \cdot a^y", color=C_TEXT).scale(1.85).shift(UP * 0.25)
         mother_law[0].set_color(C_YELLOW)
         mother_law[1].set_color(C_DIM)
-        underline = Line(LEFT * 3.8, RIGHT * 3.8, stroke_color=C_YELLOW, stroke_width=2.0).next_to(mother_law, DOWN, buff=0.35)
+        underline = marker_line(LEFT * 3.8, RIGHT * 3.8, color=C_YELLOW, stroke_width=4.6, wobble=0.035, seed=88).next_to(mother_law, DOWN, buff=0.35)
         gold_aura = make_soft_aura(C_AMBER, width=8.2, height=2.6, max_alpha=0.22).move_to(mother_law)
         sub_whisper = fa_text("قانون مادر تمام توان‌ها و رادیکال‌ها", size=24, color=C_MUTED).next_to(underline, DOWN, buff=0.3)
 
         self.sfx(get_chord_swell("warm_d", 2.8))
-        self.play(FadeIn(gold_aura), Write(mother_law), run_time=1.4)
-        self.play(GrowFromCenter(underline), FadeIn(sub_whisper, shift=UP * 0.12), run_time=1.0)
+        self.play(Write(mother_law), Create(gold_aura), run_time=1.5)
+        self.play(Create(underline), Write(sub_whisper), run_time=1.1)
         self.wait(3.8)
         self.clear_foreground(run_time=0.9)
 
@@ -671,7 +778,7 @@ class Scene03ZeroNegativeFractal(StudioScene):
         green_aura = make_soft_aura(C_GREEN, width=2.4, height=2.2, max_alpha=0.24).move_to([3.9, 0.65, 0])
         self.play(Create(div_arcs[2]), FadeIn(div_lbls[2]), run_time=0.85)
         self.sfx(get_discovery_chime("bright"))
-        self.play(FadeIn(green_aura), Write(e_mobs[3]), Write(v_mobs[3]), run_time=1.05)
+        self.play(Write(e_mobs[3]), Write(v_mobs[3]), Create(green_aura), run_time=1.15)
         self.wait(2.4)
 
         proof_zero = MathTex(
@@ -1036,9 +1143,9 @@ class Scene05MusicAndRadicalBirth(StudioScene):
                 ]),
                 t_range=[-5.4, 5.4, 0.04],
                 color=C_YELLOW,
-                stroke_width=3.0,
+                stroke_width=4.4,
             )
-            return VGroup(wave.copy().set_stroke(color=C_AMBER, width=9.0, opacity=0.14), wave)
+            return wave
 
         live_wave = always_redraw(get_sound_wave)
         freq_dec = DecimalNumber(440.0, num_decimal_places=1, color=C_YELLOW, font_size=36)
@@ -1155,7 +1262,7 @@ class Scene06RadicalLawsDeepDive(StudioScene):
         rad_sub = fa_text("تمام قوانین رادیکال با یک ترفند: تبدیل به توان کسری", size=25, color=C_MUTED).next_to(rad_hero, DOWN, buff=0.55)
 
         self.sfx(get_chord_swell("warm_d", 2.5))
-        self.play(FadeIn(rad_aura), Write(rad_hero), FadeIn(rad_sub, shift=UP * 0.14), run_time=1.5)
+        self.play(Write(rad_hero), Create(rad_aura), Write(rad_sub), run_time=1.6)
         self.wait(2.8)
         self.clear_foreground(keep=[whisper], run_time=0.8)
 
@@ -1508,10 +1615,9 @@ class Scene09CurveAndQuantum(StudioScene):
         self.play(LaggedStart(*[FadeIn(d, scale=1.25) for d in half_dots], lag_ratio=0.12), run_time=1.4)
         self.play(LaggedStart(*[FadeIn(d, scale=1.1) for d in fine_dots], lag_ratio=0.02), run_time=1.6)
 
-        curve_glow = axes.plot(lambda x: 2 ** x, x_range=[-3.1, 3.22], color=C_AMBER, stroke_width=10, stroke_opacity=0.14)
-        curve = axes.plot(lambda x: 2 ** x, x_range=[-3.1, 3.22], color=C_YELLOW, stroke_width=3.2)
+        curve = axes.plot(lambda x: 2 ** x, x_range=[-3.1, 3.22], color=C_YELLOW, stroke_width=4.8)
         self.sfx(get_chord_swell("golden_g", 2.4))
-        self.play(Create(curve_glow), Create(curve), FadeOut(fine_dots), FadeOut(half_dots), FadeOut(int_dots), run_time=2.1)
+        self.play(Create(curve), FadeOut(fine_dots), FadeOut(half_dots), FadeOut(int_dots), run_time=2.1)
 
         # زوم دوربین روی x = sqrt(2) و حل معمای اول ویدیو
         x_tracker = ValueTracker(1.4)
@@ -1561,16 +1667,16 @@ class Scene09CurveAndQuantum(StudioScene):
         brackets = make_corner_brackets(4.5, 4.5, color=C_HAIR, arm=0.4, sw=1.6).move_to(chamber_center)
         chamber_lbl = fa_text("۶۴ هسته رادیواکتیو", size=21, color=C_MUTED).next_to(brackets, UP, buff=0.22)
 
-        orb_tpl = create_glow_orb_rgba(C_GREEN, size=96, max_alpha=0.58)
-        ring_tpl = create_radiation_ring_rgba(C_YELLOW, size=128)
         atoms = VGroup()
-        atom_glows = Group()
+        atom_glows = VGroup()
         for r in range(8):
             for c in range(8):
                 px = chamber_center[0] - 1.75 + c * 0.5
                 py = chamber_center[1] + 1.75 - r * 0.5
                 atoms.add(Dot([px, py, 0], radius=0.085, color=C_GREEN))
-                atom_glows.add(ImageMobject(orb_tpl).set_width(0.30).move_to([px, py, 0]).set_z_index(-1))
+                atom_glows.add(
+                    Circle(radius=0.135, stroke_color=C_GREEN, stroke_width=1.4, stroke_opacity=0.55, fill_opacity=0).move_to([px, py, 0]).set_z_index(-1)
+                )
 
         decay_order = list(np.random.default_rng(2026).permutation(64))
 
@@ -1603,7 +1709,7 @@ class Scene09CurveAndQuantum(StudioScene):
                 anims.append(atoms[idx].animate.set_color(C_DIM).scale(0.58))
                 anims.append(FadeOut(atom_glows[idx]))
                 if k < 5:
-                    rings.append(ImageMobject(ring_tpl).set_width(0.16).move_to(atoms[idx].get_center()))
+                    rings.append(Circle(radius=0.09, stroke_color=C_YELLOW, stroke_width=2.0, stroke_opacity=0.80).move_to(atoms[idx].get_center()))
             return anims, rings
 
         pt0 = Dot(q_axes.c2p(0, 64), color=C_GREEN, radius=0.08)
@@ -1700,7 +1806,7 @@ class Scene10GrandSynthesis3D(Studio3DScene):
         ).move_to(ORIGIN)
 
         self.sfx(get_chord_swell("warm_d", 2.4))
-        self.play(FadeIn(core_aura), Write(core_tex), Create(core_ring), run_time=1.4)
+        self.play(Write(core_tex), Create(core_aura), run_time=1.4)
         self.wait(2.0)
 
         # ۸ شاخه کامل (۴ قانون کلیدی توان در چپ + ۴ قانون کلیدی رادیکال در راست!)
@@ -1738,7 +1844,7 @@ class Scene10GrandSynthesis3D(Studio3DScene):
         # --- تیزر اپیزود بعدی: مارپیچ سه‌بعدی 2^{it} ---
         teaser_q = fa_text("اما یک معمای بزرگ‌تر هنوز باقی مانده...", size=28, color=C_MUTED).to_edge(UP, buff=0.6)
         imag_short = MathTex(r"2^i = \; ?", color=C_PURPLE).scale(1.95).move_to(UP * 0.2)
-        phase_wheel = ImageMobject(create_complex_phase_wheel_rgba(size=420)).set_width(3.3).move_to(DOWN * 1.65)
+        phase_wheel = ImageMobject(create_complex_phase_wheel_rgba(size=420)).scale_to_fit_width(3.3).move_to(DOWN * 1.65)
 
         self.add_fixed_in_frame_mobjects(teaser_q, imag_short)
         self.play(FadeIn(teaser_q, shift=DOWN * 0.16), run_time=1.1)
@@ -1769,11 +1875,7 @@ class Scene10GrandSynthesis3D(Studio3DScene):
 
         helix = ParametricFunction(
             lambda t: axes3d.c2p(-3.5 + 7.0 * (t / t_max), 1.35 * math.cos(t * ln2), 1.35 * math.sin(t * ln2)),
-            t_range=[0.0, t_max, 0.05], color=C_PURPLE, stroke_width=3.8,
-        )
-        helix_glow = ParametricFunction(
-            lambda t: axes3d.c2p(-3.5 + 7.0 * (t / t_max), 1.35 * math.cos(t * ln2), 1.35 * math.sin(t * ln2)),
-            t_range=[0.0, t_max, 0.08], color=C_YELLOW, stroke_width=8.0, stroke_opacity=0.14,
+            t_range=[0.0, t_max, 0.05], color=C_PURPLE, stroke_width=5.2,
         )
         end_dot = Dot3D(point=axes3d.c2p(3.5, 1.35, 0.0), radius=0.10, color=C_YELLOW)
 
@@ -1784,7 +1886,7 @@ class Scene10GrandSynthesis3D(Studio3DScene):
 
         self.play(Create(axes3d), run_time=1.2)
         self.sfx(get_chord_swell("cosmic_f", 3.4))
-        self.play(Create(helix_glow), Create(helix), FadeIn(hint_fa, shift=UP * 0.16), run_time=3.2, rate_func=smooth)
+        self.play(Create(helix), Write(hint_fa), run_time=3.2, rate_func=smooth)
         self.play(FadeIn(end_dot), run_time=0.6)
         self.wait(1.8)
 
@@ -1797,7 +1899,7 @@ class Scene10GrandSynthesis3D(Studio3DScene):
         self.play(FadeOut(hint_fa), run_time=0.6)
         self.remove_fixed_in_frame_mobjects(hint_fa)
         self.add_fixed_in_frame_mobjects(outro)
-        self.play(FadeIn(outro, shift=UP * 0.16), run_time=1.0)
+        self.play(Write(outro), run_time=1.1)
         self.wait(4.2)
 
         self.clear_all_3d(fixed_list=[teaser_q, imag_exp, outro], run_time=1.0)
