@@ -6,3 +6,4 @@ __pycache__/
 manim.cfg
 concat_list.txt
 *.mp4
+_sfx_cache/

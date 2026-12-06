@@ -1,6 +1,17 @@
 import math
+import os
 import numpy as np
 from manim import *
+
+from sfx_engine import (
+    get_chord_swell,
+    get_discovery_chime,
+    get_geiger_burst,
+    get_piano_note,
+    get_soft_thud,
+    get_soft_tick,
+    get_velvet_whoosh,
+)
 
 from vfx_engine import (
     create_anamorphic_flare_rgba,
@@ -91,12 +102,16 @@ def make_anamorphic_flare(color_hex: str, width: float = 9.0, height: float = 0.
 
 
 class StudioScene(MovingCameraScene):
-    """کلاس پایه دو‌بعدی مینیمال با دوربین متحرک و پس‌زمینه مشکی خالص"""
+    """کلاس پایه دو‌بعدی مینیمال با دوربین متحرک، پس‌زمینه مشکی خالص و موتور صوتی"""
 
     def setup(self):
         super().setup()
         self.camera.background_color = BG_COLOR
         self.camera.frame.save_state()
+
+    def sfx(self, wav_path: str, offset: float = 0.0):
+        if os.environ.get("ENABLE_SFX", "1") != "0":
+            self.add_sound(wav_path, time_offset=offset)
 
     def clear_foreground(self, run_time=0.85):
         if self.mobjects:
@@ -104,12 +119,16 @@ class StudioScene(MovingCameraScene):
 
 
 class Studio3DScene(ThreeDScene):
-    """کلاس پایه سه‌بعدی واقعی با دوربین چرخان و پس‌زمینه مشکی خالص"""
+    """کلاس پایه سه‌بعدی واقعی با دوربین چرخان، پس‌زمینه مشکی خالص و موتور صوتی"""
 
     def setup(self):
         super().setup()
         self.camera.background_color = BG_COLOR
         self.set_camera_orientation(phi=0 * DEGREES, theta=-90 * DEGREES)
+
+    def sfx(self, wav_path: str, offset: float = 0.0):
+        if os.environ.get("ENABLE_SFX", "1") != "0":
+            self.add_sound(wav_path, time_offset=offset)
 
     def clear_all_3d(self, fixed_list=None, run_time=0.85):
         if self.mobjects:
@@ -132,6 +151,7 @@ class Scene1TheParadox(StudioScene):
         eq_simple[3].set_color(C_DIM)
         eq_simple[4].set_color(C_AMBER)
 
+        self.sfx(get_soft_tick(520))
         self.play(Write(eq_simple[0]), run_time=1.3)
         self.wait(1.6)
         self.play(Write(eq_simple[1:]), run_time=1.8)
@@ -168,7 +188,8 @@ class Scene1TheParadox(StudioScene):
                 mul_lbls.add(ml)
 
         self.play(FadeIn(dots[0]), Write(lbls[0]), run_time=0.9)
-        for i in range(3):
+        for i, p_hz in enumerate([480, 580, 700]):
+            self.sfx(get_soft_tick(p_hz), offset=0.15)
             self.play(Create(arcs[i]), Write(mul_lbls[i]), FadeIn(dots[i + 1]), Write(lbls[i + 1]), run_time=1.15)
         self.wait(2.8)
 
@@ -200,6 +221,7 @@ class Scene1TheParadox(StudioScene):
 
         for i, item in enumerate(m_items):
             # کم‌نور کردن موارد قبلی برای تمرکز کامل روی مورد فعلی
+            self.sfx(get_soft_tick([540, 490, 580, 660][i]), offset=0.05)
             dim_anims = [m_items[j].animate.set_opacity(0.28) for j in range(i)]
             self.play(*dim_anims, FadeIn(item, shift=UP * 0.2), run_time=1.15)
             self.wait(2.2)
@@ -215,10 +237,12 @@ class Scene1TheParadox(StudioScene):
             stroke_color=C_RED,
             stroke_width=3.6,
         )
+        self.sfx(get_soft_thud())
         self.play(Create(slash), run_time=0.9)
         self.wait(2.4)
 
         # محو شدن همه چیز جز 2^(sqrt(2)) در مرکز صحنه با هاله لطیف بنفش
+        self.sfx(get_chord_swell('mystery_am', 2.4))
         purple_aura = make_soft_aura(C_PURPLE, width=6.4, height=3.0, max_alpha=0.26).move_to(ORIGIN + UP * 0.2)
         target_mystery = m_items[3][0]
         self.play(
@@ -243,6 +267,7 @@ class Scene1TheParadox(StudioScene):
         flare = make_anamorphic_flare(C_YELLOW, width=8.8, height=0.58).next_to(ep_sub, DOWN, buff=0.25)
         tagline = fa_text("یک قانون برای تمام ریاضی", size=24, color=C_YELLOW).next_to(flare, DOWN, buff=0.25)
 
+        self.sfx(get_chord_swell('warm_d', 3.0))
         self.play(FadeIn(ep_title, shift=DOWN * 0.22), run_time=1.3)
         self.play(FadeIn(ep_sub, shift=UP * 0.16), FadeIn(flare, scale=0.78), run_time=1.2)
         self.play(FadeIn(tagline, shift=UP * 0.16), run_time=1.0)
@@ -312,6 +337,7 @@ class Scene2SpaceScaling(StudioScene):
             (4.0, r"2^2", C_YELLOW, 2.3, 2.6),
             (8.0, r"2^3", C_AMBER, 2.5, 3.2),
         ]:
+            self.sfx(get_velvet_whoosh(1.4, bright=False))
             new_e = MathTex(tex_s, color=col).scale(1.35).move_to(exp_sym)
             self.play(scale_t.animate.set_value(target_v), Transform(exp_sym, new_e), run_time=rt, rate_func=smooth)
             self.wait(pause)
@@ -336,6 +362,8 @@ class Scene2SpaceScaling(StudioScene):
         plus_sym = MathTex("+", color=C_YELLOW).scale(1.05).move_to(m_target + RIGHT * 0.52)
         n_target = plus_sym.get_center() + RIGHT * 0.50
 
+        self.sfx(get_velvet_whoosh(1.1, bright=True))
+        self.sfx(get_discovery_chime('warm'), offset=0.85)
         self.play(
             FadeOut(dot_op, scale=0.5),
             a_left.animate.move_to(a_center.get_center()),
@@ -384,8 +412,10 @@ class Scene2SpaceScaling(StudioScene):
         arc_b2 = CurvedArrow([-1.0, -1.06, 0], [5.0, -1.06, 0], angle=-0.36, color=C_GREEN, stroke_width=2.3)
         lb2 = MathTex(r"\times 8", color=C_GREEN).scale(0.86).next_to(arc_b2, UP, buff=0.1)
 
+        self.sfx(get_soft_tick(520))
         self.play(Create(arc_t1), Write(lt1), Create(arc_b1), Write(lb1), run_time=1.6)
         self.wait(2.6)
+        self.sfx(get_soft_tick(620))
         self.play(Create(arc_t2), Write(lt2), Create(arc_b2), Write(lb2), run_time=1.7)
         self.wait(3.0)
 
@@ -403,6 +433,7 @@ class Scene2SpaceScaling(StudioScene):
         gold_aura = make_soft_aura(C_AMBER, width=8.2, height=2.6, max_alpha=0.22).move_to(mother_law)
         sub_whisper = fa_text("قانون مادر", size=24, color=C_MUTED).next_to(underline, DOWN, buff=0.3)
 
+        self.sfx(get_chord_swell('golden_g', 2.8))
         self.play(FadeIn(gold_aura), Write(mother_law), run_time=1.5)
         self.play(GrowFromCenter(underline), FadeIn(sub_whisper, shift=UP * 0.12), run_time=1.0)
         self.wait(4.6)
@@ -452,12 +483,15 @@ class Scene3FractalRewind(StudioScene):
             div_arcs.add(a)
             div_lbls.add(l)
 
+        self.sfx(get_soft_tick(660))
         self.play(Create(div_arcs[0]), FadeIn(div_lbls[0]), run_time=0.85)
+        self.sfx(get_soft_tick(580))
         self.play(Create(div_arcs[1]), FadeIn(div_lbls[1]), run_time=0.85)
         self.wait(1.8)
 
         green_aura = make_soft_aura(C_GREEN, width=2.4, height=2.2, max_alpha=0.25).move_to([3.9, 0.65, 0])
         self.play(Create(div_arcs[2]), FadeIn(div_lbls[2]), run_time=0.9)
+        self.sfx(get_discovery_chime('bright'))
         self.play(FadeIn(green_aura), Write(e_mobs[3]), Write(v_mobs[3]), run_time=1.1)
         self.wait(3.2)
 
@@ -560,6 +594,7 @@ class Scene3FractalRewind(StudioScene):
         self.wait(1.5)
 
         # شیرجه میکروسکوپی ۱: زوم روی [0, 1] و آشکار شدن 1/4 و 1/8
+        self.sfx(get_velvet_whoosh(1.5, bright=False))
         self.play(
             self.camera.frame.animate.scale(0.45).move_to(nl.n2p(0.32) + UP * 0.05),
             FadeIn(ticks_grp[4]),
@@ -569,10 +604,12 @@ class Scene3FractalRewind(StudioScene):
             run_time=2.0,
             rate_func=smooth,
         )
+        self.sfx(get_soft_tick(440), offset=0.2)
         self.play(shrink_t.animate.set_value(0.25), FadeIn(exp_tags[4]), run_time=1.5, rate_func=smooth)
         self.wait(1.3)
 
         # شیرجه میکروسکوپی ۲: زوم عمیق‌تر روی [0, 0.35] و آشکار شدن 1/16
+        self.sfx(get_velvet_whoosh(1.5, bright=False))
         self.play(
             self.camera.frame.animate.scale(0.52).move_to(nl.n2p(0.14) + UP * 0.02),
             FadeIn(ticks_grp[6]),
@@ -580,10 +617,12 @@ class Scene3FractalRewind(StudioScene):
             run_time=2.0,
             rate_func=smooth,
         )
+        self.sfx(get_soft_tick(390), offset=0.2)
         self.play(shrink_t.animate.set_value(0.125), FadeIn(exp_tags[5]), run_time=1.5, rate_func=smooth)
         self.wait(1.3)
 
         # شیرجه میکروسکوپی ۳: زوم فوق‌عمیق روی [0, 0.14] و آشکار شدن 1/32
+        self.sfx(get_velvet_whoosh(1.5, bright=False))
         self.play(
             self.camera.frame.animate.scale(0.52).move_to(nl.n2p(0.055) + UP * 0.01),
             FadeIn(ticks_grp[7]),
@@ -591,12 +630,15 @@ class Scene3FractalRewind(StudioScene):
             run_time=2.0,
             rate_func=smooth,
         )
+        self.sfx(get_soft_tick(350), offset=0.2)
         self.play(shrink_t.animate.set_value(0.0625), FadeIn(exp_tags[6]), run_time=1.5, rate_func=smooth)
         self.wait(1.2)
+        self.sfx(get_soft_tick(320), offset=0.2)
         self.play(shrink_t.animate.set_value(0.03125), FadeIn(exp_tags[7]), run_time=1.5, rate_func=smooth)
         self.wait(2.8)
 
         # بازگشت آرام دوربین به نمای باز و نمایش خلاصه خالص بدون جعبه
+        self.sfx(get_velvet_whoosh(1.5, bright=True))
         self.play(Restore(self.camera.frame), run_time=2.0, rate_func=smooth)
         self.clear_foreground(run_time=0.8)
 
@@ -687,8 +729,10 @@ class Scene4MusicOfFractions(StudioScene):
         ).scale(0.95).to_edge(DOWN, buff=0.55)
         proof_half[1].set_color(C_YELLOW)
 
+        self.sfx(get_soft_thud())
         self.play(FadeIn(wrong_dot), Create(wrong_x), run_time=1.0)
         self.wait(1.8)
+        self.sfx(get_discovery_chime('bright'))
         self.play(FadeIn(mid_dot), Flash(mid_dot, color=C_GREEN), run_time=1.0)
         self.play(Write(proof_half), run_time=1.8)
         self.wait(3.0)
@@ -791,10 +835,12 @@ class Scene4MusicOfFractions(StudioScene):
         self.play(FadeIn(piano_grp, shift=DOWN * 0.15), FadeIn(live_wave), FadeIn(freq_readout), Write(exp_music_lbl), run_time=1.6)
         self.wait(1.6)
 
-        # برجسته کردن A4 (۴۴۰ هرتز) و سپس پرش به A5 (۸۸۰ هرتز = دو برابر بسامد = یک اکتاو)
+        # برجسته کردن A4 (۴۴۰ هرتز) همراه با نت واقعی پیانو A4!
+        self.sfx(get_piano_note(0, duration=1.35, volume=0.26))
         self.play(white_keys[0].animate.set_fill(C_YELLOW, opacity=0.45).set_stroke(C_YELLOW, width=2.2), run_time=0.7)
         self.wait(1.5)
 
+        self.sfx(get_piano_note(12, duration=1.55, volume=0.26), offset=0.15)
         self.play(
             white_keys[0].animate.set_fill(C_TEXT, opacity=0.09).set_stroke(C_DIM, width=1.4),
             white_keys[7].animate.set_fill(C_YELLOW, opacity=0.48).set_stroke(C_YELLOW, width=2.2),
@@ -818,6 +864,7 @@ class Scene4MusicOfFractions(StudioScene):
         prev_key = None
         prev_is_black = False
         for k_step in range(13):
+            self.sfx(get_piano_note(k_step, duration=0.75 if k_step < 12 else 1.45, volume=0.24))
             key_mob, is_blk = semitone_to_key[k_step]
             anims = [
                 semi_t.animate.set_value(float(k_step)),
@@ -853,6 +900,8 @@ class Scene4MusicOfFractions(StudioScene):
         n_final_pos = rad_shell.get_corner(UL) + RIGHT * 0.34 + DOWN * 0.38
 
         # پرواز قوسی n به روی فرجه رادیکال، نشستن m کنار a، و رسم رادیکال دور a^m!
+        self.sfx(get_velvet_whoosh(1.3, bright=True))
+        self.sfx(get_discovery_chime('warm'), offset=1.1)
         self.play(
             FadeOut(frac_bar, scale=0.4),
             base_a.animate.move_to(a_final_pos),
@@ -918,6 +967,7 @@ class Scene5GeometricRoots3D(Studio3DScene):
         self.wait(2.0)
 
         for target_a, pause in [(9.0, 2.0), (2.0, 2.8)]:
+            self.sfx(get_velvet_whoosh(1.2, bright=False))
             self.play(area_t.animate.set_value(target_a), run_time=2.2, rate_func=smooth)
             self.wait(pause)
 
@@ -928,6 +978,8 @@ class Scene5GeometricRoots3D(Studio3DScene):
             self.remove_fixed_in_frame_mobjects(h)
 
         # --- بخش ۲: مکعب سه‌بعدی واقعی و چرخان (حجم <-> ریشه سوم) ---
+        self.sfx(get_velvet_whoosh(1.4, bright=True))
+        self.sfx(get_chord_swell('mystery_am', 2.4), offset=0.5)
         self.move_camera(phi=64 * DEGREES, theta=-42 * DEGREES, run_time=1.7)
 
         vol_t = ValueTracker(8.0)
@@ -1013,6 +1065,7 @@ class Scene5GeometricRoots3D(Studio3DScene):
         self.play(Create(sep_line), Write(pow_law), run_time=1.2)
         self.wait(1.6)
         self.play(Write(nested_eq), run_time=2.5)
+        self.sfx(get_discovery_chime('bright'))
         self.play(Indicate(nested_eq[6], color=C_YELLOW, scale_factor=1.1), run_time=1.2)
         self.wait(3.8)
 
@@ -1068,6 +1121,7 @@ class Scene6AxisRotationCurve(StudioScene):
         self.wait(2.2)
 
         # جادوی بصری: خط x به جایگاه پایین می‌لغزد و خط طلایی فضا ۹۰ درجه پادساعتگرد می‌چرخد و محور y می‌شود!
+        self.sfx(get_velvet_whoosh(1.8, bright=True))
         self.play(
             FadeOut(hx_ticks),
             FadeOut(hx_lbl),
@@ -1105,6 +1159,7 @@ class Scene6AxisRotationCurve(StudioScene):
         # نیم‌گام‌ها (سبز)
         half_xs = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
         half_dots = VGroup(*[Dot(axes.c2p(x, 2 ** x), color=C_GREEN, radius=0.07) for x in half_xs])
+        self.sfx(get_soft_tick(600))
         self.play(LaggedStart(*[FadeIn(d, scale=1.25) for d in half_dots], lag_ratio=0.14), run_time=1.8)
         self.wait(2.0)
 
@@ -1117,6 +1172,7 @@ class Scene6AxisRotationCurve(StudioScene):
         # تولد منحنی پیوسته طلایی
         curve_glow = axes.plot(lambda x: 2 ** x, x_range=[-3.1, 3.22], color=C_AMBER, stroke_width=10, stroke_opacity=0.14)
         curve = axes.plot(lambda x: 2 ** x, x_range=[-3.1, 3.22], color=C_YELLOW, stroke_width=3.2)
+        self.sfx(get_chord_swell('golden_g', 2.4))
         self.play(Create(curve_glow), Create(curve), FadeOut(fine_dots), FadeOut(half_dots), FadeOut(int_dots), run_time=2.3)
         self.wait(2.2)
 
@@ -1154,6 +1210,7 @@ class Scene6AxisRotationCurve(StudioScene):
         self.play(x_tracker.animate.set_value(1.4), run_time=1.8)
         target_pt = axes.c2p(math.sqrt(2), 2 ** math.sqrt(2))
 
+        self.sfx(get_velvet_whoosh(1.6, bright=False))
         self.play(
             FadeOut(readout),
             FadeOut(whisper),
@@ -1178,6 +1235,7 @@ class Scene6AxisRotationCurve(StudioScene):
             )
             self.wait(1.8)
 
+        self.sfx(get_discovery_chime('purple'))
         self.play(Flash(target_pt, color=C_PURPLE, flash_radius=0.34), run_time=1.1)
         self.wait(3.0)
 
@@ -1273,11 +1331,13 @@ class Scene7QuantumDecay(StudioScene):
         # واپاشی گام به گام در ۱T، ۲T و ۳T
         seg_grp = VGroup(pt0)
         lbl_step = None
+        geiger_counts = {1: 14, 2: 8, 3: 5}
         for step_t, rem, tex_s in [
             (1, 32, r"t=1T \implies 64 \cdot 2^{-1} = 32"),
             (2, 16, r"t=2T \implies 64 \cdot 2^{-2} = 16"),
             (3, 8, r"t=3T \implies 64 \cdot 2^{-3} = 8"),
         ]:
+            self.sfx(get_geiger_burst(geiger_counts[step_t], duration=1.8, seed=100 * step_t))
             seg = axes.plot(lambda t: 64 * (2 ** (-t)), x_range=[step_t - 1, step_t], color=C_YELLOW, stroke_width=3.2)
             pt = Dot(axes.c2p(step_t, rem), color=C_YELLOW, radius=0.08)
             seg_grp.add(seg, pt)
@@ -1319,6 +1379,7 @@ class Scene7QuantumDecay(StudioScene):
             mc_paths.add(path)
 
         mc_note = fa_text("۳۰ آزمایش تصادفی کوانتومی حول منحنی نمایی", size=21, color=C_MUTED).to_edge(DOWN, buff=0.38)
+        self.sfx(get_velvet_whoosh(1.6, bright=True))
         self.play(
             FadeOut(lbl_step),
             FadeIn(sigma_band),
@@ -1338,6 +1399,7 @@ class Scene7QuantumDecay(StudioScene):
 
         self.play(Create(wrong_line), FadeIn(wrong_dot), Write(wrong_txt), run_time=1.5)
         self.wait(2.4)
+        self.sfx(get_soft_thud())
         self.play(Create(wrong_x), run_time=0.8)
         self.wait(1.6)
 
@@ -1349,6 +1411,7 @@ class Scene7QuantumDecay(StudioScene):
             color=C_PURPLE,
         ).scale(0.92).to_edge(DOWN, buff=0.38)
 
+        self.sfx(get_discovery_chime('purple'))
         self.play(Create(true_drop), FadeIn(true_orb), Flash(true_pos, color=C_PURPLE), Write(true_eq), run_time=2.2)
         self.wait(4.8)
 
@@ -1371,6 +1434,7 @@ class Scene8GrandSynthesis3D(Studio3DScene):
             width=4.2, height=1.25, corner_radius=0.62, stroke_color=C_HAIR, stroke_width=1.4, fill_opacity=0
         ).move_to(ORIGIN)
 
+        self.sfx(get_chord_swell('warm_d', 2.4))
         self.play(FadeIn(core_aura), Write(core_tex), Create(core_ring), run_time=1.4)
         self.wait(2.2)
 
@@ -1383,7 +1447,9 @@ class Scene8GrandSynthesis3D(Studio3DScene):
             (r"a^{\sqrt{2}}", C_AMBER, [4.3, -2.0, 0]),
         ]
 
-        for tex_s, col, pos in branches:
+        branch_pitches = [440, 494, 554, 659, 740, 880]
+        for b_i, (tex_s, col, pos) in enumerate(branches):
+            self.sfx(get_soft_tick(branch_pitches[b_i]), offset=0.1)
             node = MathTex(tex_s, color=col).scale(1.08).move_to(pos)
             # رشته اتصال مویی از حاشیه حلقه مرکزی به سمت فرمول
             p_start = core_ring.get_left() if pos[0] < 0 else core_ring.get_right()
@@ -1406,6 +1472,7 @@ class Scene8GrandSynthesis3D(Studio3DScene):
         self.add_fixed_in_frame_mobjects(teaser_q, imag_short)
         self.play(FadeIn(teaser_q, shift=DOWN * 0.16), run_time=1.1)
         self.wait(1.6)
+        self.sfx(get_chord_swell('mystery_am', 2.6))
         self.play(Write(imag_short), FadeIn(phase_wheel, scale=0.85), run_time=1.6)
         self.wait(2.4)
 
@@ -1455,11 +1522,14 @@ class Scene8GrandSynthesis3D(Studio3DScene):
         self.add_fixed_in_frame_mobjects(hint_fa)
 
         self.play(Create(axes3d), run_time=1.2)
+        self.sfx(get_chord_swell('cosmic_f', 3.4))
         self.play(Create(helix_glow), Create(helix), FadeIn(hint_fa, shift=UP * 0.16), run_time=3.2, rate_func=smooth)
         self.play(FadeIn(end_dot), run_time=0.6)
         self.wait(1.8)
 
         # چرخش نهایی دوربین به روبه‌روی محور زمان تا مارپیچ سه‌بعدی تبدیل به دایره خالص شود!
+        self.sfx(get_velvet_whoosh(2.0, bright=True))
+        self.sfx(get_discovery_chime('purple'), offset=2.1)
         self.move_camera(phi=90 * DEGREES, theta=0 * DEGREES, run_time=2.8, rate_func=smooth)
         self.wait(2.4)
 
