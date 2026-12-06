@@ -1,4 +1,4 @@
-name: Render Masterclass Episode (8K 60fps Parallel + 480p60 Preview)
+name: Render Hybrid VFX Episode (8K 60fps Parallel + Optical Bloom + 480p60 Preview)
 
 on:
   workflow_dispatch:
@@ -12,15 +12,21 @@ on:
           - 8k60
           - 4k60
           - 1080p60
+      cinema_bloom:
+        description: "اعمال فیلتر درخشش نئونی اپتیکی (FFmpeg Cinema Optical Bloom)"
+        required: true
+        default: true
+        type: boolean
 
 jobs:
   # ============================================================================
-  # مرحله ۱: رندر موازی تمام ۸ فصل اپیزود روی ۸ ورکر جداگانه
+  # مرحله ۱: رندر موازی هر ۸ فصل (Manim 2D/3D + NumPy/SciPy VFX + Matplotlib)
+  # به‌همراه پس‌پردازش نوری FFmpeg Optical Bloom به‌صورت موازی روی هر ورکر
   # ============================================================================
   render_scenes:
     name: Render ${{ matrix.out_name }} (${{ inputs.quality || '8k60' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 340
     container:
       image: manimcommunity/manim:stable
       options: --user root
@@ -37,18 +43,22 @@ jobs:
             out_name: "03_rewinding_time"
           - class: Scene4FractionalHalfSteps
             out_name: "04_fractional_steps"
-          - class: Scene5GeometricRoots
-            out_name: "05_geometric_roots"
+          - class: Scene5GeometricRoots3D
+            out_name: "05_geometric_roots_3d"
           - class: Scene6ContinuousCurve
             out_name: "06_continuous_curve"
           - class: Scene7PhysicsInNature
             out_name: "07_physics_nature"
-          - class: Scene8GrandSynthesis
-            out_name: "08_grand_synthesis"
+          - class: Scene8GrandSynthesis3D
+            out_name: "08_grand_synthesis_3d"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install Matplotlib (for scientific Monte-Carlo graphics)
+        run: |
+          pip install --no-cache-dir matplotlib
 
       - name: Install Vazirmatn Persian font
         run: |
@@ -93,13 +103,39 @@ jobs:
           EOF
           cat manim.cfg
 
-      - name: Render chapter with Manim
+      - name: Render chapter with Manim + VFX + Matplotlib
         run: |
-          manim --disable_caching -o ${{ matrix.out_name }}.mp4 exponents_radicals.py ${{ matrix.class }}
+          manim --disable_caching -o ${{ matrix.out_name }}_raw.mp4 exponents_radicals.py ${{ matrix.class }}
           mkdir -p dist
-          find media/videos -type f -name "${{ matrix.out_name }}.mp4" -exec mv {} dist/${{ matrix.out_name }}.mp4 \;
+          find media/videos -type f -name "${{ matrix.out_name }}_raw.mp4" -exec mv {} dist/${{ matrix.out_name }}_raw.mp4 \;
           ls -lh dist/
-          rm -rf media
+          rm -rf media _mc_decay_hd.png
+
+      - name: Apply FFmpeg Cinema Optical Bloom (1/4-res RGB24 studio glow)
+        run: |
+          RAW="dist/${{ matrix.out_name }}_raw.mp4"
+          FINAL="dist/${{ matrix.out_name }}.mp4"
+          BLOOM="${{ inputs.cinema_bloom }}"
+          QUALITY="${{ inputs.quality || '8k60' }}"
+
+          if [ "$BLOOM" = "false" ]; then
+            mv "$RAW" "$FINAL"
+          else
+            if [ "$QUALITY" = "8k60" ]; then
+              W=7680; H=4320; GW=1920; GH=1080; SIGMA=16
+            elif [ "$QUALITY" = "4k60" ]; then
+              W=3840; H=2160; GW=960; GH=540; SIGMA=10
+            else
+              W=1920; H=1080; GW=480; GH=270; SIGMA=6
+            fi
+
+            ffmpeg -y -i "$RAW" \
+              -filter_complex "[0:v]format=rgb24,split=2[base][glow_in];[glow_in]scale=${GW}:${GH}:flags=bilinear,curves=all='0/0 0.25/0.02 0.75/0.82 1/1',gblur=sigma=${SIGMA},scale=${W}:${H}:flags=bicubic[glow_up];[base][glow_up]blend=all_mode=screen:all_opacity=0.18,format=yuv420p" \
+              -c:v libx264 -preset fast -crf 17 -movflags +faststart \
+              "$FINAL"
+            rm -f "$RAW"
+          fi
+          ls -lh "$FINAL"
 
       - name: Upload rendered chapter
         uses: actions/upload-artifact@v4
@@ -109,10 +145,10 @@ jobs:
           retention-days: 1
 
   # ============================================================================
-  # مرحله ۲: اتصال بدون افت کیفیت ۸ فصل + ساخت نسخه پیش‌نمایش سبک 480p 60fps
+  # مرحله ۲: اتصال بدون افت کیفیت ۸ فصل + ساخت پیش‌نمایش سبک 480p 60fps
   # ============================================================================
   merge_video:
-    name: Merge Episode & Build 480p60 Preview (${{ inputs.quality || '8k60' }})
+    name: Merge Final Episode & Build 480p60 Preview (${{ inputs.quality || '8k60' }})
     needs: render_scenes
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -138,21 +174,21 @@ jobs:
           done
           cat concat_list.txt
 
-          OUT_FILE="ExponentsMasterclass_${{ inputs.quality || '8k60' }}.mp4"
+          OUT_FILE="ExponentsHybridVFX_${{ inputs.quality || '8k60' }}.mp4"
           ffmpeg -y -f concat -safe 0 -i concat_list.txt -c copy "$OUT_FILE"
           ls -lh "$OUT_FILE"
 
       - name: Upload final full-quality episode
         uses: actions/upload-artifact@v4
         with:
-          name: ExponentsMasterclass-${{ inputs.quality || '8k60' }}
-          path: ExponentsMasterclass_${{ inputs.quality || '8k60' }}.mp4
+          name: ExponentsHybridVFX-${{ inputs.quality || '8k60' }}
+          path: ExponentsHybridVFX_${{ inputs.quality || '8k60' }}.mp4
           retention-days: 7
 
       - name: Create lightweight 480p 60fps preview
         run: |
-          IN_FILE="ExponentsMasterclass_${{ inputs.quality || '8k60' }}.mp4"
-          PREVIEW_FILE="ExponentsMasterclass_preview_480p60.mp4"
+          IN_FILE="ExponentsHybridVFX_${{ inputs.quality || '8k60' }}.mp4"
+          PREVIEW_FILE="ExponentsHybridVFX_preview_480p60.mp4"
 
           ffmpeg -y -i "$IN_FILE" \
             -vf "scale=-2:480:flags=lanczos" \
@@ -167,6 +203,6 @@ jobs:
       - name: Upload lightweight 480p 60fps preview
         uses: actions/upload-artifact@v4
         with:
-          name: ExponentsMasterclass-preview-480p60
-          path: ExponentsMasterclass_preview_480p60.mp4
+          name: ExponentsHybridVFX-preview-480p60
+          path: ExponentsHybridVFX_preview_480p60.mp4
           retention-days: 7
