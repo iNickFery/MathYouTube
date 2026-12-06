@@ -1,4 +1,4 @@
-name: Render Complete Masterclass on Ubuntu 26.04 Studio (10 Parallel Workers · 8K 60fps + Pro SFX + 480p60 Preview)
+name: Render Blackboard Marker Masterclass on Ubuntu 26.04 (10 Parallel Workers · 8K 60fps + Chalk SFX + 480p60 Preview)
 
 on:
   workflow_dispatch:
@@ -13,12 +13,12 @@ on:
           - 4k60
           - 1080p60
       cinema_bloom:
-        description: "اعمال فیلتر درخشش نوری لطیف (FFmpeg Optical Bloom)"
+        description: "اعمال بافت لطیف ماژیک گچی روی تخته سیاه (FFmpeg Chalk Finish)"
         required: true
         default: true
         type: boolean
       enable_sfx:
-        description: "ساخت و همگام‌سازی افکت‌های صوتی DSP v2 (پیانو، گایگر، ووش و آکورد)"
+        description: "افکت‌های صوتی تخته سیاه (نوشتن گچ، پیانوی واقعی، گایگر و ووش)"
         required: true
         default: true
         type: boolean
@@ -136,9 +136,29 @@ jobs:
               except Exception as exc:
                   print(f"Mirror failed ({u}): {exc}")
           assert downloaded, "Failed to download FiraMath-Regular.otf from all mirrors!"
+
+          # 3. فونت دست‌نویس ماژیکی Kalam برای اعداد انگلیسی و متغیرهای ریاضی روی تخته سیاه
+          kalam_dir = "/usr/local/share/fonts/kalam"
+          os.makedirs(kalam_dir, exist_ok=True)
+          kalam_target = os.path.join(kalam_dir, "Kalam-Regular.ttf")
+          kalam_urls = [
+              "https://raw.githubusercontent.com/google/fonts/main/ofl/kalam/Kalam-Regular.ttf",
+              "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/kalam/Kalam-Regular.ttf",
+          ]
+          kalam_ok = False
+          for u in kalam_urls:
+              try:
+                  urllib.request.urlretrieve(u, kalam_target)
+                  if os.path.getsize(kalam_target) > 40_000:
+                      print(f"Downloaded Kalam-Regular.ttf from {u} ({os.path.getsize(kalam_target)} bytes)")
+                      kalam_ok = True
+                      break
+              except Exception as exc:
+                  print(f"Kalam mirror failed ({u}): {exc}")
+          assert kalam_ok, "Failed to download Kalam-Regular.ttf from all mirrors!"
           EOF
           fc-cache -fv
-          fc-list : family | sort -u | grep -iE "vazir|fira|ibm plex" || true
+          fc-list : family | sort -u | grep -iE "vazir|fira|kalam|ibm plex" || true
 
       - name: Verify Ubuntu 26.04 Studio Stack & XeLaTeX Fira Math Pipeline
         run: |
@@ -153,8 +173,8 @@ jobs:
           from manim import MathTex, config
           from exponents_radicals import MODERN_TEX_TEMPLATE
           config.tex_template = MODERN_TEX_TEMPLATE
-          m = MathTex(r"2^{\sqrt{2}} = \sqrt[3]{8} + 440\,\text{Hz}")
-          print("XeLaTeX + Fira Math + IBM Plex Sans SVG compile OK! Submobjects:", len(m))
+          m = MathTex(r"\frac{5^7}{5^4} + \left(\frac{2x^2}{y}\right)^3 + 2^{\frac{1}{2}} + \sqrt[n]{\frac{a}{b}} + 440\,\text{Hz}")
+          print("XeLaTeX + Kalam Marker + Fira Math Blackboard SVG compile OK! Submobjects:", len(m))
           EOF
           rm -rf media
 
@@ -174,7 +194,7 @@ jobs:
           pixel_width = ${W}
           pixel_height = ${H}
           frame_rate = ${FPS}
-          background_color = #000000
+          background_color = #121417
           disable_caching = True
           flush_cache = True
           progress_bar = none
@@ -218,7 +238,7 @@ jobs:
             fi
 
             ffmpeg -y -i "$RAW" \
-              -filter_complex "[0:v]format=rgb24,split=2[base][glow_in];[glow_in]scale=${GW}:${GH}:flags=bilinear,curves=all='0/0 0.25/0.02 0.75/0.82 1/1',gblur=sigma=${SIGMA},scale=${W}:${H}:flags=bicubic[glow_up];[base][glow_up]blend=all_mode=screen:all_opacity=0.16,format=yuv420p[vout]" \
+              -filter_complex "[0:v]format=rgb24,split=2[base][dust_in];[dust_in]scale=${GW}:${GH}:flags=bilinear,curves=all='0/0 0.45/0 0.85/0.75 1/1',gblur=sigma=${SIGMA},scale=${W}:${H}:flags=bicubic[dust_up];[base][dust_up]blend=all_mode=screen:all_opacity=0.07,noise=alls=2:allf=t,format=yuv420p[vout]" \
               -map "[vout]" -map 0:a? \
               -c:v libx264 -preset fast -crf 17 \
               -c:a aac -ar 48000 -ac 2 -b:a 192k \
@@ -274,21 +294,21 @@ jobs:
           done
           cat concat_list.txt
 
-          OUT_FILE="ExponentsAndRadicals_Complete_${{ inputs.quality || '8k60' }}.mp4"
+          OUT_FILE="ExponentsBlackboard_${{ inputs.quality || '8k60' }}.mp4"
           ffmpeg -y -f concat -safe 0 -i concat_list.txt -c copy "$OUT_FILE"
           ls -lh "$OUT_FILE"
 
       - name: Upload final full-quality episode
         uses: actions/upload-artifact@v4
         with:
-          name: ExponentsAndRadicals-Complete-${{ inputs.quality || '8k60' }}
-          path: ExponentsAndRadicals_Complete_${{ inputs.quality || '8k60' }}.mp4
+          name: ExponentsBlackboard-${{ inputs.quality || '8k60' }}
+          path: ExponentsBlackboard_${{ inputs.quality || '8k60' }}.mp4
           retention-days: 7
 
       - name: Create lightweight 480p 60fps preview (with full audio)
         run: |
-          IN_FILE="ExponentsAndRadicals_Complete_${{ inputs.quality || '8k60' }}.mp4"
-          PREVIEW_FILE="ExponentsAndRadicals_Complete_preview_480p60.mp4"
+          IN_FILE="ExponentsBlackboard_${{ inputs.quality || '8k60' }}.mp4"
+          PREVIEW_FILE="ExponentsBlackboard_preview_480p60.mp4"
 
           ffmpeg -y -i "$IN_FILE" \
             -vf "scale=-2:480:flags=lanczos" \
@@ -303,6 +323,6 @@ jobs:
       - name: Upload lightweight 480p 60fps preview
         uses: actions/upload-artifact@v4
         with:
-          name: ExponentsAndRadicals-Complete-preview-480p60
-          path: ExponentsAndRadicals_Complete_preview_480p60.mp4
+          name: ExponentsBlackboard-preview-480p60
+          path: ExponentsBlackboard_preview_480p60.mp4
           retention-days: 7
