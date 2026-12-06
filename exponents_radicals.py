@@ -5,12 +5,14 @@ from manim import *
 
 from vfx_engine import (
     create_anamorphic_flare_rgba,
+    create_blackboard_surface_rgb,
     create_complex_phase_wheel_rgba,
     create_glow_orb_rgba,
     create_radiation_ring_rgba,
     create_soft_aura_rgba,
 )
 from sfx_engine import (
+    get_chalk_write,
     get_chord_swell,
     get_discovery_chime,
     get_geiger_burst,
@@ -21,36 +23,56 @@ from sfx_engine import (
 )
 
 # ==============================================================================
-# پالت مدرن، مینیمال، گرم و خنثی روی پس‌زمینه مشکی خالص (#000000)
-# طراحی کارگردانی‌شده بدون جعبه (Box-Free Editorial Minimalism)
+# پالت ماژیک سفید و رنگی روی تخته سیاه مات (Blackboard & Chalk Marker Aesthetic)
 # ==============================================================================
-BG_COLOR = "#000000"    # مشکی خالص
-C_SURFACE = "#111113"   # خاکستری بسیار تیره (فقط کلیدهای سیاه پیانو)
-C_HAIR = "#27272A"      # خطوط مویی خنثی
-C_TEXT = "#FAF8F5"      # سفید گرم (Warm Off-White)
-C_MUTED = "#A8A29E"     # خاکستری سنگی گرم
-C_DIM = "#57534E"       # خاکستری تیره خنثی
+BG_COLOR = "#121417"    # ذغالی مات تخته سیاه (هماهنگ کامل با لبه‌های بافت تخته)
+C_SURFACE = "#1C1F24"   # سطح کمی روشن‌تر تخته (کلیدهای سیاه پیانو)
+C_HAIR = "#383A40"      # خطوط مویی و خطوط راهنمای محو روی تخته
+C_TEXT = "#F5F3EE"      # ماژیک سفید گچی (رنگ اصلی نوشتن)
+C_MUTED = "#A6A39B"     # غبار گچ خاکستری (متون و محورهای فرعی)
+C_DIM = "#5C5A55"       # گچ کمرنگ (عناصر غیرفعال و محور پایه)
 
-C_YELLOW = "#FACC15"    # زرد گرم مدرن (رنگ اصلی هدایت چشم)
-C_AMBER = "#F59E0B"     # طلایی کهربایی
-C_RED = "#F25F5C"       # قرمز مرجانی گرم
-C_GREEN = "#4ADE80"     # سبز مدرن
-C_PURPLE = "#C084FC"    # بنفش لطیف
-C_BLUE = "#60A5FA"      # کمی آبی ملایم (استفاده محدود برای کنتراست)
+C_YELLOW = "#F7D774"    # ماژیک زرد گچی (رنگ اصلی تاکید)
+C_AMBER = "#F4A261"     # ماژیک نارنجی-هلویی گچی
+C_RED = "#EF767A"       # ماژیک قرمز مرجانی گچی (توان منفی و خط‌زدن)
+C_GREEN = "#7BD389"     # ماژیک سبز تخته‌ای (توان صفر، رادیکال، اتم‌ها)
+C_PURPLE = "#C39EF3"    # ماژیک بنفش یاسی گچی (توان گنگ، مکعب، مارپیچ)
+C_BLUE = "#7CC6FE"      # ماژیک آبی آسمانی گچی (استفاده محدود برای کنتراست)
 
 PERSIAN_FONT = "Vazirmatn"
 FIRAMATH_DIR = "/usr/local/share/fonts/firamath/"
 FIRAMATH_FILE = "FiraMath-Regular.otf"
+KALAM_DIR = "/usr/local/share/fonts/kalam/"
+KALAM_FILE = "Kalam-Regular.ttf"
 
 
 def build_modern_tex_template() -> TexTemplate:
     """
-    قالب مدرن XeLaTeX برای جایگزینی کامل فونت کلاسیک Computer Modern با:
-    - Fira Math: فونت مدرن بدون‌دندانه (Sans-Serif) برای تمام فرمول‌ها، رادیکال‌ها و اعداد انگلیسی
-      (با ارقام هم‌عرض Tabular برای جلوگیری از لرزش افقی شمارنده‌های زنده DecimalNumber)
-    - IBM Plex Sans: برای متون لاتین داخل فرمول‌ها مثل Hz
+    قالب XeLaTeX مخصوص استایل «ماژیک روی تخته سیاه»:
+    - اعداد انگلیسی (0-9) و حروف متغیرها (a, b, x, y, m, n) با فونت دست‌نویس ماژیکی Kalam
+    - علائم ریاضی (رادیکال، کسر، فلش، پرانتز) با فونت مدرن و هم‌ضخامت Fira Math
     """
-    if os.path.isfile(os.path.join(FIRAMATH_DIR, FIRAMATH_FILE)):
+    has_fira = os.path.isfile(os.path.join(FIRAMATH_DIR, FIRAMATH_FILE))
+    has_kalam = os.path.isfile(os.path.join(KALAM_DIR, KALAM_FILE))
+
+    if has_fira and has_kalam:
+        preamble = (
+            "\\usepackage{amsmath}\n"
+            "\\usepackage{fontspec}\n"
+            "\\usepackage{unicode-math}\n"
+            f"\\setmainfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.84]\n"
+            f"\\setsansfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.84]\n"
+            f"\\setmathfont{{{FIRAMATH_FILE}}}[Path={FIRAMATH_DIR}]\n"
+            f"\\setmathfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.80, range=up/{{num,latin,Latin}}]\n"
+            f"\\setmathfont{{{KALAM_FILE}}}[Path={KALAM_DIR}, Scale=0.80, range=it/{{latin,Latin}}]\n"
+        )
+        return TexTemplate(
+            tex_compiler="xelatex",
+            output_format=".xdv",
+            preamble=preamble,
+        )
+
+    if has_fira:
         preamble = (
             "\\usepackage{amsmath}\n"
             "\\usepackage{fontspec}\n"
@@ -65,12 +87,22 @@ def build_modern_tex_template() -> TexTemplate:
             preamble=preamble,
         )
 
-    # بازگشت ایمن در اجرای لوکال (اگر فونت Fira Math نصب نباشد)
     return TexTemplate()
 
 
 MODERN_TEX_TEMPLATE = build_modern_tex_template()
 config.tex_template = MODERN_TEX_TEMPLATE
+
+
+def build_blackboard_backdrop() -> ImageMobject:
+    """لایه تخته سیاه مات استودیویی (۱.۸ برابر کادر برای زوم بدون لبه دوربین)."""
+    pixels = create_blackboard_surface_rgb(width=1920, height=1080)
+    board = ImageMobject(pixels)
+    board.stretch_to_fit_width(config.frame_width * 1.8)
+    board.stretch_to_fit_height(config.frame_height * 1.8)
+    board.move_to(ORIGIN)
+    board.set_z_index(-100)
+    return board
 
 
 def fa_text(
@@ -140,12 +172,14 @@ def make_anamorphic_flare(color_hex: str, width: float = 9.0, height: float = 0.
 
 
 class StudioScene(MovingCameraScene):
-    """کلاس پایه دو‌بعدی مینیمال با دوربین متحرک، پس‌زمینه مشکی خالص و موتور صوتی"""
+    """کلاس پایه دو‌بعدی تخته سیاه مات با دوربین متحرک و موتور صوتی"""
 
     def setup(self):
         config.tex_template = MODERN_TEX_TEMPLATE
         super().setup()
         self.camera.background_color = BG_COLOR
+        self.board_bg = build_blackboard_backdrop()
+        self.add(self.board_bg)
         self.camera.frame.save_state()
 
     def sfx(self, wav_path: str, offset: float = 0.0):
@@ -154,6 +188,7 @@ class StudioScene(MovingCameraScene):
 
     def clear_foreground(self, keep=None, run_time=0.8):
         keep_set = set(keep) if keep else set()
+        keep_set.add(self.board_bg)
         targets = [m for m in list(self.mobjects) if m not in keep_set]
         if targets:
             self.play(*[FadeOut(m, shift=DOWN * 0.14) for m in targets], run_time=run_time)
@@ -171,29 +206,82 @@ class StudioScene(MovingCameraScene):
         ex2_note: str = "",
     ):
         """
-        نمایش دو مثال گام‌به‌گام و فوق‌مینیمال (بدون جعبه) برای هر قانون:
-        قانون در بالا با خط مویی، مثال اول در ردیف میانی، مثال دوم در ردیف پایینی.
+        چیدمان کاملاً پویا و ضدتداخل برای نمایش ۲ مثال (حتی با کسرهای بلند و تودرتو):
+        تمام فواصل عمودی و افقی بر اساس ابعاد واقعی (Bounding Box) هر عبارت محاسبه می‌شوند
+        تا هیچ کسر، خط جداکننده، برچسب یا توضیحی هرگز روی هم نیفتند.
         """
-        law_mob = MathTex(law_tex, color=law_color).scale(1.18)
-        if law_mob.width > 11.4:
-            law_mob.scale_to_fit_width(11.4)
-        law_mob.shift(UP * 2.35)
-        hair = Line(LEFT * 4.6, RIGHT * 4.6, stroke_color=C_HAIR, stroke_width=1.4).next_to(law_mob, DOWN, buff=0.30)
+        # ۱. قانون در بالا با محدودیت عرض و ارتفاع
+        law_mob = MathTex(law_tex, color=law_color).scale(1.10)
+        if law_mob.width > 10.6:
+            law_mob.scale_to_fit_width(10.6)
+        if law_mob.height > 1.12:
+            law_mob.scale_to_fit_height(1.12)
+        law_mob.to_edge(UP, buff=0.92)
+        hair = Line(LEFT * 4.8, RIGHT * 4.8, stroke_color=C_HAIR, stroke_width=1.4).next_to(law_mob, DOWN, buff=0.22)
 
+        # ۲. ساخت و هم‌اندازه‌سازی مثال اول و مثال دوم با محافظ ارتفاع کسر
+        tag1 = make_example_tag("مثال اول", C_YELLOW)
+        eq1 = MathTex(*ex1_parts, color=C_TEXT).scale(1.04)
+        for idx, col in ex1_colors.items():
+            eq1[idx].set_color(col)
+        if eq1.width > 8.2:
+            eq1.scale_to_fit_width(8.2)
+        if eq1.height > 1.24:
+            eq1.scale_to_fit_height(1.24)
+        eq1.move_to(LEFT * 1.0)
+        tag1.move_to(RIGHT * 4.95)
+        tag1.set_y(eq1.get_y())
+
+        note1 = None
+        if ex1_note:
+            note1 = fa_text(ex1_note, size=19, color=C_MUTED, max_width=10.8)
+            note1.next_to(eq1, DOWN, buff=0.24)
+            note1.set_x(0.0)
+            block1 = VGroup(eq1, tag1, note1)
+        else:
+            block1 = VGroup(eq1, tag1)
+
+        sep = Line(LEFT * 4.6, RIGHT * 4.6, stroke_color=C_HAIR, stroke_width=1.0, stroke_opacity=0.65)
+        sep.next_to(block1, DOWN, buff=0.28)
+        sep.set_x(0.0)
+
+        tag2 = make_example_tag("مثال دوم", C_GREEN)
+        eq2 = MathTex(*ex2_parts, color=C_TEXT).scale(1.04)
+        for idx, col in ex2_colors.items():
+            eq2[idx].set_color(col)
+        if eq2.width > 8.2:
+            eq2.scale_to_fit_width(8.2)
+        if eq2.height > 1.24:
+            eq2.scale_to_fit_height(1.24)
+        eq2.next_to(sep, DOWN, buff=0.30)
+        eq2.set_x(-1.0)
+        tag2.move_to(RIGHT * 4.95)
+        tag2.set_y(eq2.get_y())
+
+        note2 = None
+        if ex2_note:
+            note2 = fa_text(ex2_note, size=19, color=C_MUTED, max_width=10.8)
+            note2.next_to(eq2, DOWN, buff=0.24)
+            note2.set_x(0.0)
+            block2 = VGroup(eq2, tag2, note2)
+        else:
+            block2 = VGroup(eq2, tag2)
+
+        # ۳. جای‌گذاری خودکار کل بلوک مثال‌ها دقیقاً در فضای امن زیر خط قانون (تضمین صفر تداخل!)
+        content_stack = VGroup(block1, sep, block2)
+        top_limit = hair.get_bottom()[1] - 0.24
+        bottom_limit = -3.62
+        avail_h = max(top_limit - bottom_limit, 2.5)
+        if content_stack.height > avail_h:
+            content_stack.scale(avail_h / content_stack.height)
+        content_stack.set_y((top_limit + bottom_limit) / 2.0)
+
+        # ۴. اجرای انیمیشن‌ها با همان ریتم تمیز
         self.sfx(get_soft_tick(560))
         self.play(Write(law_mob), Create(hair), run_time=1.1)
         self.wait(1.0)
 
-        # --- مثال اول ---
-        tag1 = make_example_tag("مثال اول", C_YELLOW).move_to(RIGHT * 4.45 + UP * 0.85)
-        eq1 = MathTex(*ex1_parts, color=C_TEXT).scale(1.08)
-        for idx, col in ex1_colors.items():
-            eq1[idx].set_color(col)
-        if eq1.width > 9.0:
-            eq1.scale_to_fit_width(9.0)
-        eq1.move_to(LEFT * 0.85 + UP * 0.85)
-
-        self.sfx(get_soft_tick(520))
+        self.sfx(get_chalk_write(0.75, seed=11))
         self.play(FadeIn(tag1, shift=LEFT * 0.15), Write(eq1[0]), run_time=1.0)
         self.wait(1.1)
         for i in range(1, len(ex1_parts)):
@@ -204,23 +292,11 @@ class StudioScene(MovingCameraScene):
             self.play(Write(eq1[i]), run_time=1.05)
             self.wait(1.15)
 
-        note1 = None
-        if ex1_note:
-            note1 = fa_text(ex1_note, size=20, color=C_MUTED).next_to(eq1, DOWN, buff=0.25)
+        if note1 is not None:
             self.play(FadeIn(note1, shift=UP * 0.1), run_time=0.7)
         self.wait(2.0)
 
-        # --- مثال دوم ---
-        sep = Line(LEFT * 4.4, RIGHT * 4.4, stroke_color=C_HAIR, stroke_width=1.0, stroke_opacity=0.65).shift(DOWN * 0.35)
-        tag2 = make_example_tag("مثال دوم", C_GREEN).move_to(RIGHT * 4.45 + DOWN * 1.35)
-        eq2 = MathTex(*ex2_parts, color=C_TEXT).scale(1.08)
-        for idx, col in ex2_colors.items():
-            eq2[idx].set_color(col)
-        if eq2.width > 9.0:
-            eq2.scale_to_fit_width(9.0)
-        eq2.move_to(LEFT * 0.85 + DOWN * 1.35)
-
-        self.sfx(get_soft_tick(500))
+        self.sfx(get_chalk_write(0.75, seed=23))
         self.play(Create(sep), FadeIn(tag2, shift=LEFT * 0.15), Write(eq2[0]), run_time=1.05)
         self.wait(1.1)
         for i in range(1, len(ex2_parts)):
@@ -231,13 +307,10 @@ class StudioScene(MovingCameraScene):
             self.play(Write(eq2[i]), run_time=1.05)
             self.wait(1.15)
 
-        note2 = None
-        if ex2_note:
-            note2 = fa_text(ex2_note, size=20, color=C_MUTED).next_to(eq2, DOWN, buff=0.25)
+        if note2 is not None:
             self.play(FadeIn(note2, shift=UP * 0.1), run_time=0.7)
         self.wait(2.8)
 
-        # پاک‌سازی تمیز
         self.clear_foreground(keep=keep, run_time=0.8)
 
 
@@ -274,7 +347,7 @@ class Scene01TheParadox(StudioScene):
         eq_simple[3].set_color(C_DIM)
         eq_simple[4].set_color(C_AMBER)
 
-        self.sfx(get_soft_tick(520))
+        self.sfx(get_chalk_write(0.85, seed=7))
         self.play(Write(eq_simple[0]), run_time=1.3)
         self.wait(1.6)
         self.play(Write(eq_simple[1:]), run_time=1.8)
@@ -338,9 +411,12 @@ class Scene01TheParadox(StudioScene):
         ]
         m_items = VGroup()
         for tex_s, fa_s, col, x in mysteries_spec:
-            f_mob = MathTex(tex_s, color=col).scale(1.45).move_to([x, 0.2, 0])
-            hair = Line([x - 0.55, -0.58, 0], [x + 0.55, -0.58, 0], stroke_color=col, stroke_width=1.4, stroke_opacity=0.65)
-            w_mob = fa_text(fa_s, size=22, color=C_MUTED).move_to([x, -0.98, 0])
+            f_mob = MathTex(tex_s, color=col).scale(1.42)
+            if f_mob.height > 1.25:
+                f_mob.scale_to_fit_height(1.25)
+            f_mob.move_to([x, 0.36, 0])
+            hair = Line([x - 0.55, -0.62, 0], [x + 0.55, -0.62, 0], stroke_color=col, stroke_width=1.4, stroke_opacity=0.65)
+            w_mob = fa_text(fa_s, size=22, color=C_MUTED).move_to([x, -1.06, 0])
             m_items.add(VGroup(f_mob, hair, w_mob))
 
         for i, item in enumerate(m_items):
@@ -655,9 +731,12 @@ class Scene03ZeroNegativeFractal(StudioScene):
         ticks_grp, val_tags, exp_tags = VGroup(), VGroup(), VGroup()
         for x_val, v_tex, e_tex, col, h_tick, sc in fractal_specs:
             pt = nl.n2p(x_val)
-            ticks_grp.add(Line(pt + DOWN * h_tick, pt + UP * h_tick, stroke_color=col, stroke_width=max(1.0, 2.2 * sc)))
-            val_tags.add(MathTex(v_tex, color=C_MUTED).scale(sc).move_to(pt + DOWN * (h_tick + 0.36 * sc)))
-            exp_tags.add(MathTex(e_tex, color=col).scale(sc * 1.15).move_to(pt + UP * (h_tick + 0.42 * sc)))
+            tk = Line(pt + DOWN * h_tick, pt + UP * h_tick, stroke_color=col, stroke_width=max(1.0, 2.2 * sc))
+            vt = MathTex(v_tex, color=C_MUTED).scale(sc).next_to(tk, DOWN, buff=0.14 * sc + 0.03)
+            et = MathTex(e_tex, color=col).scale(sc * 1.12).next_to(tk, UP, buff=0.14 * sc + 0.03)
+            ticks_grp.add(tk)
+            val_tags.add(vt)
+            exp_tags.add(et)
 
         self.play(
             Create(nl),
@@ -896,7 +975,7 @@ class Scene05MusicAndRadicalBirth(StudioScene):
             r"9^{\frac{1}{2}} \cdot 9^{\frac{1}{2}} = 9^1 \implies",
             r"9^{\frac{1}{2}} = \sqrt{9} = 3",
             color=C_TEXT,
-        ).scale(0.95).to_edge(DOWN, buff=0.55)
+        ).scale(0.90).to_edge(DOWN, buff=0.32)
         proof_half[1].set_color(C_YELLOW)
 
         self.sfx(get_soft_thud())
@@ -965,8 +1044,8 @@ class Scene05MusicAndRadicalBirth(StudioScene):
         freq_dec = DecimalNumber(440.0, num_decimal_places=1, color=C_YELLOW, font_size=36)
         freq_dec.add_updater(lambda d: d.set_value(440.0 * (2.0 ** (semi_t.get_value() / 12.0))))
         hz_lbl = MathTex(r"\text{Hz}", color=C_MUTED).scale(0.85)
-        freq_readout = VGroup(freq_dec, hz_lbl).arrange(RIGHT, buff=0.14).move_to(DOWN * 2.65 + LEFT * 2.2)
-        exp_music_lbl = MathTex(r"440 \cdot 2^{\frac{0}{12}}", color=C_TEXT).scale(0.95).move_to(DOWN * 2.65 + RIGHT * 2.1)
+        freq_readout = VGroup(freq_dec, hz_lbl).arrange(RIGHT, buff=0.14).move_to(DOWN * 2.75 + LEFT * 3.35)
+        exp_music_lbl = MathTex(r"440 \cdot 2^{\frac{0}{12}}", color=C_TEXT).scale(0.92).move_to(DOWN * 2.75 + RIGHT * 2.05)
 
         self.play(FadeIn(piano_grp, shift=DOWN * 0.15), FadeIn(live_wave), FadeIn(freq_readout), Write(exp_music_lbl), run_time=1.4)
 
@@ -1083,7 +1162,10 @@ class Scene06RadicalLawsDeepDive(StudioScene):
         # --- قانون ۱ رادیکال: ضرب رادیکال‌ها و ساده‌سازی (اثبات کوتاه + ۲ مثال) ---
         proof_p = MathTex(
             r"\sqrt[n]{a \cdot b}", r"=", r"(a \cdot b)^{\frac{1}{n}}", r"=", r"a^{\frac{1}{n}} \cdot b^{\frac{1}{n}}", r"=", r"\sqrt[n]{a} \cdot \sqrt[n]{b}"
-        ).scale(1.06).shift(UP * 0.2)
+        ).scale(1.02)
+        if proof_p.width > 11.8:
+            proof_p.scale_to_fit_width(11.8)
+        proof_p.shift(UP * 0.2)
         proof_p[0].set_color(C_GREEN)
         proof_p[2].set_color(C_YELLOW)
         proof_p[4].set_color(C_YELLOW)
@@ -1107,8 +1189,11 @@ class Scene06RadicalLawsDeepDive(StudioScene):
 
         # --- قانون ۲ رادیکال: تقسیم رادیکال‌ها (اثبات کوتاه + ۲ مثال) ---
         proof_q = MathTex(
-            r"\sqrt[n]{\frac{a}{b}}", r"=", r"\left(\frac{a}{b}\right)^{\frac{1}{n}}", r"=", r"\frac{a^{\frac{1}{n}}}{b^{\frac{1}{n}}}", r"=", r"\frac{\sqrt[n]{a}}{\sqrt[n]{b}}"
-        ).scale(1.06).shift(UP * 0.2)
+            r"\sqrt[n]{\frac{a}{b}}", r"=", r"\left(\frac{a}{b}\right)^{\frac{1}{n}}", r"=", r"\frac{a^{1/n}}{b^{1/n}}", r"=", r"\frac{\sqrt[n]{a}}{\sqrt[n]{b}}"
+        ).scale(1.02)
+        if proof_q.width > 11.8:
+            proof_q.scale_to_fit_width(11.8)
+        proof_q.shift(UP * 0.2)
         proof_q[0].set_color(C_GREEN)
         proof_q[2].set_color(C_YELLOW)
         proof_q[4].set_color(C_YELLOW)
@@ -1133,7 +1218,10 @@ class Scene06RadicalLawsDeepDive(StudioScene):
         # --- قانون ۳ رادیکال: رادیکال‌های تودرتو (اثبات کوتاه + ۲ مثال) ---
         proof_n = MathTex(
             r"\sqrt[m]{\sqrt[n]{a}}", r"=", r"\left(a^{\frac{1}{n}}\right)^{\frac{1}{m}}", r"=", r"a^{\frac{1}{m \cdot n}}", r"=", r"\sqrt[m \cdot n]{a}"
-        ).scale(1.08).shift(UP * 0.2)
+        ).scale(1.04)
+        if proof_n.width > 11.8:
+            proof_n.scale_to_fit_width(11.8)
+        proof_n.shift(UP * 0.2)
         proof_n[0].set_color(C_PURPLE)
         proof_n[2].set_color(C_TEXT)
         proof_n[4].set_color(C_YELLOW)
@@ -1490,10 +1578,10 @@ class Scene09CurveAndQuantum(StudioScene):
             x_range=[0, 3.3, 1], y_range=[0, 68, 16], x_length=5.8, y_length=4.5,
             axis_config={"color": C_DIM, "include_numbers": True, "font_size": 20, "decimal_number_config": {"color": C_MUTED, "num_decimal_places": 0}},
             tips=True,
-        ).shift(RIGHT * 2.7 + DOWN * 0.2)
-        qx_lbl = MathTex(r"t / T", color=C_MUTED).scale(0.82).next_to(q_axes.x_axis.get_end(), DOWN, buff=0.2)
-        qy_lbl = MathTex("N(t)", color=C_MUTED).scale(0.82).next_to(q_axes.y_axis.get_end(), UP, buff=0.14)
-        law_tex = MathTex(r"N(t) = N_0 \cdot 2^{-\frac{t}{T}}", color=C_YELLOW).scale(1.04).next_to(q_axes, UP, buff=0.22)
+        ).shift(RIGHT * 2.75 + DOWN * 0.32)
+        qx_lbl = MathTex(r"t / T", color=C_MUTED).scale(0.80).next_to(q_axes.x_axis.get_end(), DOWN, buff=0.18)
+        qy_lbl = MathTex("N(t)", color=C_MUTED).scale(0.78).next_to(q_axes.y_axis.get_end(), LEFT, buff=0.16)
+        law_tex = MathTex(r"N(t) = N_0 \cdot 2^{-\frac{t}{T}}", color=C_YELLOW).scale(0.96).next_to(q_axes, UP, buff=0.26)
 
         self.play(
             Create(brackets), FadeIn(chamber_lbl),
@@ -1587,7 +1675,7 @@ class Scene09CurveAndQuantum(StudioScene):
         true_eq = MathTex(
             r"t = \frac{1}{2}T \implies N_0 \cdot 2^{-\frac{1}{2}} = \frac{N_0}{\sqrt{2}} \approx 70.7\%",
             color=C_PURPLE,
-        ).scale(0.92).to_edge(DOWN, buff=0.38)
+        ).scale(0.84).to_edge(DOWN, buff=0.20)
 
         self.sfx(get_discovery_chime("purple"))
         self.play(Create(true_drop), FadeIn(true_orb), Flash(true_pos, color=C_PURPLE), Write(true_eq), run_time=2.0)
@@ -1617,20 +1705,25 @@ class Scene10GrandSynthesis3D(Studio3DScene):
 
         # ۸ شاخه کامل (۴ قانون کلیدی توان در چپ + ۴ قانون کلیدی رادیکال در راست!)
         branches = [
-            (r"a^0 = 1", C_GREEN, [-4.3, 2.3, 0]),
-            (r"a^{-n} = \frac{1}{a^n}", C_RED, [-4.75, 0.78, 0]),
-            (r"\frac{a^m}{a^n} = a^{m-n}", C_BLUE, [-4.75, -0.78, 0]),
-            (r"(a^m)^n = a^{mn}", C_PURPLE, [-4.3, -2.3, 0]),
-            (r"\sqrt[n]{a^m} = a^{\frac{m}{n}}", C_YELLOW, [4.3, 2.3, 0]),
-            (r"\sqrt[n]{ab} = \sqrt[n]{a}\sqrt[n]{b}", C_GREEN, [4.75, 0.78, 0]),
-            (r"\sqrt[m]{\sqrt[n]{a}} = \sqrt[mn]{a}", C_PURPLE, [4.75, -0.78, 0]),
-            (r"\sqrt[2k]{a^{2k}} = |a|", C_AMBER, [4.3, -2.3, 0]),
+            (r"a^0 = 1", C_GREEN, [-4.35, 2.65, 0]),
+            (r"a^{-n} = \frac{1}{a^n}", C_RED, [-4.75, 0.92, 0]),
+            (r"\frac{a^m}{a^n} = a^{m-n}", C_BLUE, [-4.75, -0.92, 0]),
+            (r"(a^m)^n = a^{mn}", C_PURPLE, [-4.35, -2.65, 0]),
+            (r"\sqrt[n]{a^m} = a^{\frac{m}{n}}", C_YELLOW, [4.35, 2.65, 0]),
+            (r"\sqrt[n]{ab} = \sqrt[n]{a}\sqrt[n]{b}", C_GREEN, [4.75, 0.92, 0]),
+            (r"\sqrt[m]{\sqrt[n]{a}} = \sqrt[mn]{a}", C_PURPLE, [4.75, -0.92, 0]),
+            (r"\sqrt[2k]{a^{2k}} = |a|", C_AMBER, [4.35, -2.65, 0]),
         ]
         branch_pitches = [440, 494, 554, 587, 659, 740, 830, 880]
 
         for b_i, (tex_s, col, pos) in enumerate(branches):
             self.sfx(get_soft_tick(branch_pitches[b_i]), offset=0.1)
-            node = MathTex(tex_s, color=col).scale(0.95).move_to(pos)
+            node = MathTex(tex_s, color=col).scale(0.86)
+            if node.height > 1.15:
+                node.scale_to_fit_height(1.15)
+            if node.width > 3.55:
+                node.scale_to_fit_width(3.55)
+            node.move_to(pos)
             p_start = core_ring.get_left() if pos[0] < 0 else core_ring.get_right()
             p_end = node.get_right() + RIGHT * 0.22 if pos[0] < 0 else node.get_left() + LEFT * 0.22
             filament = Line(p_start, p_end, stroke_color=C_HAIR, stroke_width=1.3)

@@ -393,3 +393,42 @@ def get_geiger_burst(num_clicks: int = 8, duration: float = 1.6, seed: int = 42,
 
     stereo = _normalize_stereo(np.stack([left, right], axis=-1), target_peak=volume)
     return _write_stereo_wav(fname, stereo)
+
+
+def get_chalk_write(duration: float = 0.65, seed: int = 12, volume: float = 0.13) -> str:
+    """
+    صدای بسیار نرم و لمسی کشیدن ماژیک گچی/گچ روی تخته سیاه مات (کاملاً خشک و زیر صدای نریشن).
+    شامل ۳ تا ۴ حرکت کوتاه و طبیعی دست با فیلتر میان‌گذر گرم (850 تا 2600 هرتز).
+    """
+    fname = os.path.join(SFX_DIR, f"chalk_write_{int(duration * 100)}_{seed}.wav")
+    if os.path.exists(fname):
+        return fname
+
+    n = int(duration * SAMPLE_RATE)
+    t = np.linspace(0.0, duration, n, endpoint=False, dtype=np.float32)
+    rng = np.random.default_rng(900 + seed)
+
+    # بافت اصطکاک بسیار ریز ماژیک گچی روی سطح مات تخته
+    white = rng.standard_normal(n).astype(np.float32)
+    tex = _fft_bandpass(white, 850.0, 2650.0, order=3)
+    # افزودن کمی بدنه چوبی/تخته‌ای نرم زیر اصطکاک
+    board_body = _fft_bandpass(white, 240.0, 620.0, order=2)
+
+    # پوش ریتمیک چند ضربه دست طبیعی هنگام نوشتن فرمول
+    n_strokes = max(2, int(round(duration / 0.19)))
+    env = np.zeros(n, dtype=np.float32)
+    for s_i in range(n_strokes):
+        c = (s_i + 0.5) / n_strokes + float(rng.uniform(-0.04, 0.04))
+        w = (0.34 / n_strokes) * float(rng.uniform(0.85, 1.15))
+        amp = float(rng.uniform(0.65, 1.0))
+        u = t / duration
+        env += amp * np.exp(-0.5 * ((u - c) / w) ** 2).astype(np.float32)
+
+    global_fade = np.sin(math.pi * (t / duration)) ** 0.7
+    sig = (0.78 * tex / (np.max(np.abs(tex)) + 1e-8) + 0.22 * board_body / (np.max(np.abs(board_body)) + 1e-8)) * env * global_fade
+
+    # حرکت خیلی ملایم استریو از چپ به راست (دقیقاً هم‌جهت با نوشتن فرمول انگلیسی!)
+    pan = 0.42 + 0.16 * (t / duration)
+    stereo = np.stack([sig * np.sqrt(1.0 - pan), sig * np.sqrt(pan)], axis=-1)
+    stereo = _normalize_stereo(stereo, target_peak=volume)
+    return _write_stereo_wav(fname, stereo)
