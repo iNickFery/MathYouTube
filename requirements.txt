@@ -1,0 +1,8 @@
+# کتابخانه‌های استودیوی تولید ویدیو (روی Ubuntu 26.04 در یک محیط واحد نصب می‌شوند)
+# هر کتابخانه جدیدی برای ویدیوهای آینده خواستید (مثل pydub، pedalboard، sympy، opencv-python-headless)
+# کافیست فقط نامش را به این لیست اضافه کنید!
+manim
+numpy
+scipy
+matplotlib
+pillow

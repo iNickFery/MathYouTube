@@ -5,5 +5,5 @@ __pycache__/
 *.pyc
 manim.cfg
 concat_list.txt
-*.mp4
 _sfx_cache/
+*.mp4
