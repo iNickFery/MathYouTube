@@ -85,14 +85,17 @@ jobs:
 
       - name: Setup Unified Python 3.12 Studio Environment via uv (Zero venv conflicts)
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          export PATH="/root/.local/bin:/root/.cargo/bin:$PATH"
+          curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="/usr/local/bin" sh
+          export PATH="/usr/local/bin:$HOME/.local/bin:/root/.local/bin:$PATH"
+
+          command -v uv
+          uv --version
 
           uv venv --python 3.12 /opt/studio-venv
           uv pip install --python /opt/studio-venv/bin/python -r requirements.txt
 
           echo "/opt/studio-venv/bin" >> "$GITHUB_PATH"
-          echo "/root/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Install Modern Fonts (Vazirmatn Persian + Fira Math OpenType)
         run: |
@@ -134,13 +137,13 @@ jobs:
           assert downloaded, "Failed to download FiraMath-Regular.otf from all mirrors!"
           EOF
           fc-cache -fv
-          fc-list | grep -iE "vazir|firamath|ibm plex" | head -n 15
+          fc-list : family | sort -u | grep -iE "vazir|fira|ibm plex" || true
 
       - name: Verify Ubuntu 26.04 Studio Stack & XeLaTeX Fira Math Pipeline
         run: |
           grep PRETTY_NAME /etc/os-release
           which python3 manim ffmpeg xelatex dvisvgm
-          ffmpeg -version | head -n 1
+          ffmpeg -version | awk 'NR==1{print}'
           manim --version
           python3 -c "import manim, numpy, scipy, matplotlib, PIL; print('ALL STUDIO LIBRARIES OK!')"
           python3 - << 'EOF'
@@ -257,7 +260,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends ffmpeg
           rm -rf /var/lib/apt/lists/*
-          ffmpeg -version | head -n 1
+          ffmpeg -version | awk 'NR==1{print}'
 
       - name: Concatenate all 10 chapters losslessly (video + audio)
         run: |
