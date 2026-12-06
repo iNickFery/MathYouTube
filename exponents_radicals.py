@@ -9,114 +9,72 @@ from vfx_engine import (
     create_radiation_ring_rgba,
     create_soft_aura_rgba,
 )
-from sci_plots import render_monte_carlo_decay_plot
 
 # ==============================================================================
-# پالت رنگی مدرن، مینیمال، گرم و خنثی روی پس‌زمینه مشکی خالص (#000000)
-# (زرد طلایی، سفید گرم، قرمز مرجانی، سبز مدرن، بنفش نرم، خاکستری خنثی + کمی آبی)
+# پالت مدرن، مینیمال، گرم و خنثی روی پس‌زمینه مشکی خالص (#000000)
+# طراحی کارگردانی‌شده و بدون جعبه (Box-Free Editorial Minimalism)
 # ==============================================================================
 BG_COLOR = "#000000"    # مشکی خالص
-C_SURFACE = "#111113"   # خاکستری بسیار تیره و خنثی (سطح کارت‌ها و برچسب‌ها)
-C_BORDER = "#27272A"    # حاشیه مویی و خنثی (استایل مینیمال مدرن)
+C_SURFACE = "#111113"   # خاکستری بسیار تیره (فقط برای کلیدهای سیاه پیانو)
+C_HAIR = "#27272A"      # خطوط مویی خنثی
 C_TEXT = "#FAF8F5"      # سفید گرم (Warm Off-White)
-C_MUTED = "#A8A29E"     # خاکستری گرم خنثی (محورها و متون فرعی)
-C_DIM = "#57534E"       # خاکستری تیره خنثی (عناصر غیرفعال)
+C_MUTED = "#A8A29E"     # خاکستری سنگی گرم
+C_DIM = "#57534E"       # خاکستری تیره خنثی
 
-C_YELLOW = "#FACC15"    # زرد گرم مدرن (رنگ اصلی تاکید)
-C_AMBER = "#F59E0B"     # طلایی کهربایی (مکمل گرم زرد)
-C_RED = "#F25F5C"       # قرمز مرجانی گرم (توان منفی و هشدارها)
-C_GREEN = "#4ADE80"     # سبز مدرن و متعادل (توان صفر، رادیکال، اتم‌های زنده)
-C_PURPLE = "#C084FC"    # بنفش لطیف مدرن (توان گنگ، مکعب، مارپیچ مختلط)
-C_BLUE = "#60A5FA"      # کمی آبی ملایم (استفاده محدود و حساب‌شده برای کنتراست)
+C_YELLOW = "#FACC15"    # زرد گرم مدرن (رنگ اصلی هدایت چشم)
+C_AMBER = "#F59E0B"     # طلایی کهربایی
+C_RED = "#F25F5C"       # قرمز مرجانی گرم
+C_GREEN = "#4ADE80"     # سبز مدرن
+C_PURPLE = "#C084FC"    # بنفش لطیف
+C_BLUE = "#60A5FA"      # کمی آبی ملایم (استفاده محدود برای کنتراست)
 
 PERSIAN_FONT = "Vazirmatn"
 
 
 def fa_text(
     content: str,
-    size: int = 34,
+    size: int = 32,
     color=C_TEXT,
     weight: str = "NORMAL",
-    max_width: float = 12.6,
+    max_width: float = 12.2,
 ) -> Text:
-    """متن فارسی مدرن با فونت وزیرمتن و محافظ خودکار جلوگیری از بیرون‌زدگی از کادر"""
+    """تایپوگرافی مینیمال فارسی با فونت وزیرمتن (بدون ترکیب لاتین و با محافظ کادر)"""
     txt = Text(content, font=PERSIAN_FONT, font_size=size, color=color, weight=weight)
     if txt.width > max_width:
         txt.scale_to_fit_width(max_width)
     return txt
 
 
-def make_badge(title_fa: str, accent_color=C_YELLOW) -> VGroup:
-    """
-    برچسب مینیمال مدرن (سبک Linear / Apple):
-    پس‌زمینه خنثی تیره + کادر مویی + یک نقطه رنگی ظریف در سمت راست متن فارسی.
-    """
-    txt = fa_text(title_fa, size=22, color=C_TEXT, weight="MEDIUM", max_width=10.6)
-    dot = Dot(radius=0.068, color=accent_color)
-    content = VGroup(txt, dot).arrange(RIGHT, buff=0.22)
-    pill = RoundedRectangle(
-        width=content.width + 0.62,
-        height=content.height + 0.34,
-        corner_radius=0.22,
-        stroke_color=C_BORDER,
-        stroke_width=1.4,
-        fill_color=C_SURFACE,
-        fill_opacity=0.95,
-    )
-    content.move_to(pill.get_center())
-    return VGroup(pill, content)
+def make_chapter_whisper(title_fa: str, accent_color=C_YELLOW) -> VGroup:
+    """عنوان فوق‌مینیمال فصل در گوشه بالا-راست: فقط یک نقطه رنگی ظریف و تایپوگرافی بدون جعبه"""
+    txt = fa_text(title_fa, size=20, color=C_MUTED, weight="NORMAL", max_width=8.5)
+    dot = Dot(radius=0.055, color=accent_color)
+    grp = VGroup(txt, dot).arrange(RIGHT, buff=0.18)
+    grp.to_corner(UR, buff=0.45)
+    return grp
 
 
-def make_card(
-    formula_tex: str,
-    subtitle_fa: str,
-    accent_color=C_YELLOW,
-    width: float = 5.6,
-    height: float = 1.65,
-    formula_scale: float = 1.05,
-    sub_size: int = 20,
-) -> VGroup:
-    """
-    کارت مینیمال مدرن:
-    بدنه خنثی (#111113) با کادر مویی خاکستری و نوار باریک رنگی در لبه بالا برای هویت تمیز و غیرشلوغ.
-    """
-    card = RoundedRectangle(
-        width=width,
-        height=height,
-        corner_radius=0.18,
-        stroke_color=C_BORDER,
-        stroke_width=1.5,
-        fill_color=C_SURFACE,
-        fill_opacity=0.96,
-    )
-    accent_bar = RoundedRectangle(
-        width=min(width * 0.28, 1.8),
-        height=0.055,
-        corner_radius=0.025,
-        stroke_width=0,
-        fill_color=accent_color,
-        fill_opacity=0.95,
-    ).move_to(card.get_top() + DOWN * 0.14)
-
-    formula = MathTex(formula_tex, color=C_TEXT).scale(formula_scale)
-    if formula.width > width - 0.55:
-        formula.scale_to_fit_width(width - 0.55)
-    formula.move_to(card.get_center() + UP * (height * 0.12))
-
-    sub = fa_text(subtitle_fa, size=sub_size, color=accent_color, max_width=width - 0.5)
-    sub.move_to(card.get_center() + DOWN * (height * 0.31))
-    return VGroup(card, accent_bar, formula, sub)
+def make_corner_brackets(width: float, height: float, color=C_HAIR, arm: float = 0.35, sw: float = 1.6) -> VGroup:
+    """چهار گوشه‌گیر مویی به سبک رابط علمی مینیمال (جایگزین مدرن برای کادر بسته)"""
+    hw, hh = width / 2.0, height / 2.0
+    corners = VGroup()
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            c = np.array([sx * hw, sy * hh, 0.0])
+            p1 = c + np.array([-sx * arm, 0.0, 0.0])
+            p2 = c + np.array([0.0, -sy * arm, 0.0])
+            corners.add(Line(p1, c, stroke_color=color, stroke_width=sw))
+            corners.add(Line(c, p2, stroke_color=color, stroke_width=sw))
+    return corners
 
 
-def make_glow_orb(color_hex: str, diameter: float = 0.52, max_alpha: float = 0.78) -> ImageMobject:
-    """نقطه نوری مینیمال و تمیز از موتور VFX"""
+def make_glow_orb(color_hex: str, diameter: float = 0.50, max_alpha: float = 0.80) -> ImageMobject:
     orb = ImageMobject(create_glow_orb_rgba(color_hex, size=192, max_alpha=max_alpha))
     orb.set_width(diameter)
     return orb
 
 
-def make_soft_aura(color_hex: str, width: float = 6.2, height: float = 2.5, max_alpha: float = 0.22) -> ImageMobject:
-    """هاله نوری بسیار ملایم و کنترل‌شده پشت عناصر کلیدی"""
+def make_soft_aura(color_hex: str, width: float = 6.0, height: float = 2.4, max_alpha: float = 0.22) -> ImageMobject:
     aura = ImageMobject(create_soft_aura_rgba(color_hex, width=384, height=192, max_alpha=max_alpha))
     aura.stretch_to_fit_width(width)
     aura.stretch_to_fit_height(height)
@@ -124,9 +82,8 @@ def make_soft_aura(color_hex: str, width: float = 6.2, height: float = 2.5, max_
     return aura
 
 
-def make_anamorphic_flare(color_hex: str, width: float = 9.2, height: float = 0.65) -> ImageMobject:
-    """خط نوری افقی ظریف برای تیتراژ"""
-    flare = ImageMobject(create_anamorphic_flare_rgba(color_hex, width=768, height=96, max_alpha=0.68))
+def make_anamorphic_flare(color_hex: str, width: float = 9.0, height: float = 0.60) -> ImageMobject:
+    flare = ImageMobject(create_anamorphic_flare_rgba(color_hex, width=768, height=96, max_alpha=0.66))
     flare.stretch_to_fit_width(width)
     flare.stretch_to_fit_height(height)
     flare.set_z_index(-2)
@@ -141,9 +98,9 @@ class StudioScene(MovingCameraScene):
         self.camera.background_color = BG_COLOR
         self.camera.frame.save_state()
 
-    def clear_foreground(self, run_time=0.9):
+    def clear_foreground(self, run_time=0.85):
         if self.mobjects:
-            self.play(*[FadeOut(m, shift=DOWN * 0.16) for m in self.mobjects], run_time=run_time)
+            self.play(*[FadeOut(m, shift=DOWN * 0.14) for m in self.mobjects], run_time=run_time)
 
 
 class Studio3DScene(ThreeDScene):
@@ -154,7 +111,7 @@ class Studio3DScene(ThreeDScene):
         self.camera.background_color = BG_COLOR
         self.set_camera_orientation(phi=0 * DEGREES, theta=-90 * DEGREES)
 
-    def clear_all_3d(self, fixed_list=None, run_time=0.9):
+    def clear_all_3d(self, fixed_list=None, run_time=0.85):
         if self.mobjects:
             self.play(*[FadeOut(m) for m in list(self.mobjects)], run_time=run_time)
         if fixed_list:
@@ -163,627 +120,802 @@ class Studio3DScene(ThreeDScene):
 
 
 # ==============================================================================
-# فصل ۱: معمای ضربِ غیرممکن (مینیمال مدرن با پالت گرم و خنثی)
+# فصل ۱: سکوت، ریتم و فروپاشی تعریف قدیمی (مینیمالیسم خالص، بدون هیچ جعبه!)
 # ==============================================================================
 class Scene1TheParadox(StudioScene):
     def construct(self):
-        eq_simple = MathTex(r"2^3", r"=", r"2 \times 2 \times 2", r"=", r"8").scale(1.55)
+        # افتتاحیه سینمایی: فقط یک معادله خالص در فضای مشکی
+        eq_simple = MathTex(r"2^3", r"=", r"2 \times 2 \times 2", r"=", r"8").scale(1.6)
         eq_simple[0].set_color(C_YELLOW)
-        eq_simple[1].set_color(C_MUTED)
+        eq_simple[1].set_color(C_DIM)
         eq_simple[2].set_color(C_TEXT)
-        eq_simple[3].set_color(C_MUTED)
+        eq_simple[3].set_color(C_DIM)
         eq_simple[4].set_color(C_AMBER)
 
         self.play(Write(eq_simple[0]), run_time=1.3)
-        self.wait(1.8)
+        self.wait(1.6)
         self.play(Write(eq_simple[1:]), run_time=1.8)
-        self.wait(3.2)
+        self.wait(3.0)
 
-        self.play(eq_simple.animate.scale(0.74).to_edge(UP, buff=0.65), run_time=1.1)
+        self.play(eq_simple.animate.scale(0.68).to_edge(UP, buff=0.75), run_time=1.1)
 
-        def make_minimal_node(label_str, pos, accent_color=C_YELLOW):
-            aura = make_glow_orb(accent_color, diameter=1.05, max_alpha=0.28).move_to(pos)
-            c = Circle(radius=0.38, stroke_color=accent_color, stroke_width=2.0, fill_color=C_SURFACE, fill_opacity=0.96).move_to(pos)
-            t = MathTex(label_str, color=C_TEXT).scale(0.9).move_to(pos)
-            return Group(aura, c, t)
+        # ریتم افقی دوبرابر شدن روی یک خط مویی خنثی (بدون جعبه‌های شلوغ)
+        spine = Line(LEFT * 4.8, RIGHT * 4.8, stroke_color=C_HAIR, stroke_width=1.5).shift(DOWN * 0.25)
+        self.play(Create(spine), run_time=0.9)
 
-        n1 = make_minimal_node("1", LEFT * 4.5 + DOWN * 0.15, C_MUTED)
-        n2 = make_minimal_node("2", LEFT * 1.5 + DOWN * 0.15, C_TEXT)
-        n4 = make_minimal_node("4", RIGHT * 1.5 + DOWN * 0.15, C_YELLOW)
-        n8 = make_minimal_node("8", RIGHT * 4.5 + DOWN * 0.15, C_AMBER)
+        xs = [-4.2, -1.4, 1.4, 4.2]
+        vals = ["1", "2", "4", "8"]
+        cols = [C_MUTED, C_TEXT, C_YELLOW, C_AMBER]
 
-        a1 = CurvedArrow(n1[1].get_top() + UP * 0.14, n2[1].get_top() + UP * 0.14, angle=-0.52, color=C_MUTED, stroke_width=2.2)
-        a2 = CurvedArrow(n2[1].get_top() + UP * 0.14, n4[1].get_top() + UP * 0.14, angle=-0.52, color=C_YELLOW, stroke_width=2.2)
-        a3 = CurvedArrow(n4[1].get_top() + UP * 0.14, n8[1].get_top() + UP * 0.14, angle=-0.52, color=C_AMBER, stroke_width=2.2)
+        dots = Group()
+        lbls = VGroup()
+        arcs = VGroup()
+        mul_lbls = VGroup()
 
-        l1 = MathTex(r"\times 2", color=C_MUTED).scale(0.84).next_to(a1, UP, buff=0.14)
-        l2 = MathTex(r"\times 2", color=C_YELLOW).scale(0.84).next_to(a2, UP, buff=0.14)
-        l3 = MathTex(r"\times 2", color=C_AMBER).scale(0.84).next_to(a3, UP, buff=0.14)
+        for i, (x, v, col) in enumerate(zip(xs, vals, cols)):
+            pos = np.array([x, -0.25, 0.0])
+            orb = make_glow_orb(col, diameter=0.52 if i > 0 else 0.36, max_alpha=0.72).move_to(pos)
+            d = Dot(pos, radius=0.075, color=col)
+            lbl = MathTex(v, color=col).scale(1.1).move_to(pos + DOWN * 0.55)
+            dots.add(Group(orb, d))
+            lbls.add(lbl)
+            if i > 0:
+                p_prev = np.array([xs[i - 1], -0.10, 0.0])
+                p_curr = np.array([x, -0.10, 0.0])
+                a = CurvedArrow(p_prev, p_curr, angle=-0.55, color=col, stroke_width=2.0, tip_length=0.16)
+                ml = MathTex(r"\times 2", color=col).scale(0.82).next_to(a, UP, buff=0.12)
+                arcs.add(a)
+                mul_lbls.add(ml)
 
-        self.play(FadeIn(n1, scale=0.88), run_time=0.9)
-        self.play(Create(a1), Write(l1), FadeIn(n2, scale=0.88), run_time=1.2)
-        self.play(Create(a2), Write(l2), FadeIn(n4, scale=0.88), run_time=1.2)
-        self.play(Create(a3), Write(l3), FadeIn(n8, scale=0.88), run_time=1.2)
+        self.play(FadeIn(dots[0]), Write(lbls[0]), run_time=0.9)
+        for i in range(3):
+            self.play(Create(arcs[i]), Write(mul_lbls[i]), FadeIn(dots[i + 1]), Write(lbls[i + 1]), run_time=1.15)
         self.wait(2.8)
 
-        naive_def = fa_text("تعریف مدرسه: عدد را به تعداد توان در خودش ضرب کن", size=27, color=C_MUTED).to_edge(
-            DOWN, buff=0.75
-        )
-        self.play(FadeIn(naive_def, shift=UP * 0.18), run_time=1.0)
-        self.wait(3.8)
+        # تعریف قدیمی به شکل یک جمله مینیمال در پایین
+        old_def = fa_text("تکرار ضرب یک عدد در خودش", size=28, color=C_MUTED).to_edge(DOWN, buff=0.85)
+        self.play(FadeIn(old_def, shift=UP * 0.16), run_time=1.0)
+        self.wait(3.2)
 
+        # پاک شدن ریتم و بالا رفتن تعریف قدیمی برای به چالش کشیده شدن
         self.play(
-            FadeOut(Group(eq_simple, n1, n2, n4, n8, a1, a2, a3, l1, l2, l3), shift=UP * 0.25),
-            naive_def.animate.to_edge(UP, buff=0.65).set_color(C_TEXT),
+            FadeOut(Group(eq_simple, spine, dots, lbls, arcs, mul_lbls), shift=UP * 0.2),
+            old_def.animate.to_edge(UP, buff=0.85).set_color(C_TEXT),
             run_time=1.2,
         )
 
-        mystery_cards = VGroup()
-        items = [
-            (r"2^0", "صفر بار ضرب؟", C_GREEN),
-            (r"2^{-3}", "منفی سه بار ضرب؟", C_RED),
-            (r"2^{\frac{1}{2}}", "نصف بار ضرب؟", C_YELLOW),
-            (r"2^{\sqrt{2}}", "ضرب به تعداد عددی گنگ؟", C_PURPLE),
+        # چهار معمای شناور در فضای منفی مشکی (کاملاً بدون جعبه، با افکت نورپردازی spotlight)
+        mysteries_spec = [
+            (r"2^0", "صفر بار؟", C_GREEN, -4.5),
+            (r"2^{-3}", "منفی سه بار؟", C_RED, -1.5),
+            (r"2^{\frac{1}{2}}", "نصف بار؟", C_YELLOW, 1.5),
+            (r"2^{\sqrt{2}}", "عددی گنگ؟", C_PURPLE, 4.5),
         ]
-        for tex_s, fa_s, col in items:
-            mystery_cards.add(make_card(tex_s, fa_s, col, width=5.6, height=1.85))
-        mystery_cards.arrange_in_grid(rows=2, cols=2, buff=0.52).shift(DOWN * 0.35)
+        m_items = VGroup()
+        for tex_s, fa_s, col, x in mysteries_spec:
+            f_mob = MathTex(tex_s, color=col).scale(1.45).move_to([x, 0.2, 0])
+            hair = Line([x - 0.55, -0.58, 0], [x + 0.55, -0.58, 0], stroke_color=col, stroke_width=1.4, stroke_opacity=0.65)
+            w_mob = fa_text(fa_s, size=22, color=C_MUTED).move_to([x, -0.98, 0])
+            m_items.add(VGroup(f_mob, hair, w_mob))
 
-        for card in mystery_cards:
-            self.play(FadeIn(card, shift=UP * 0.15), run_time=1.15)
-            self.wait(2.4)
+        for i, item in enumerate(m_items):
+            # کم‌نور کردن موارد قبلی برای تمرکز کامل روی مورد فعلی
+            dim_anims = [m_items[j].animate.set_opacity(0.28) for j in range(i)]
+            self.play(*dim_anims, FadeIn(item, shift=UP * 0.2), run_time=1.15)
+            self.wait(2.2)
 
-        self.wait(3.0)
+        # بازگرداندن نور هر ۴ مورد کنار هم
+        self.play(*[m.animate.set_opacity(1.0) for m in m_items], run_time=0.9)
+        self.wait(2.0)
 
-        strike = Line(
-            naive_def.get_left() + LEFT * 0.25,
-            naive_def.get_right() + RIGHT * 0.25,
+        # خط زدن ظریف و قاطع روی تعریف قدیمی
+        slash = Line(
+            old_def.get_left() + LEFT * 0.3,
+            old_def.get_right() + RIGHT * 0.3,
             stroke_color=C_RED,
-            stroke_width=4.2,
+            stroke_width=3.6,
         )
-        self.play(Create(strike), run_time=1.0)
-        self.wait(2.8)
+        self.play(Create(slash), run_time=0.9)
+        self.wait(2.4)
 
-        purple_aura = make_soft_aura(C_PURPLE, width=7.8, height=3.2, max_alpha=0.24).move_to(UP * 0.4)
+        # محو شدن همه چیز جز 2^(sqrt(2)) در مرکز صحنه با هاله لطیف بنفش
+        purple_aura = make_soft_aura(C_PURPLE, width=6.4, height=3.0, max_alpha=0.26).move_to(ORIGIN + UP * 0.2)
+        target_mystery = m_items[3][0]
         self.play(
-            FadeOut(naive_def),
-            FadeOut(strike),
-            FadeOut(mystery_cards[0]),
-            FadeOut(mystery_cards[1]),
-            FadeOut(mystery_cards[2]),
-            mystery_cards[3].animate.move_to(UP * 0.4).scale(1.16),
+            FadeOut(old_def),
+            FadeOut(slash),
+            FadeOut(m_items[0]),
+            FadeOut(m_items[1]),
+            FadeOut(m_items[2]),
+            FadeOut(m_items[3][1]),
+            FadeOut(m_items[3][2]),
+            target_mystery.animate.move_to(ORIGIN + UP * 0.2).scale(1.42),
             FadeIn(purple_aura),
             run_time=1.4,
         )
-        self.play(Indicate(mystery_cards[3][2], color=C_YELLOW, scale_factor=1.08), run_time=1.3)
         self.wait(3.2)
 
-        self.play(FadeOut(mystery_cards[3], scale=0.9), FadeOut(purple_aura), run_time=0.9)
+        # تیتراژ سینمایی مینیمال
+        self.play(FadeOut(target_mystery, scale=0.88), FadeOut(purple_aura), run_time=0.9)
 
-        # تیتراژ مینیمال با خط نوری طلایی گرم
-        ep_title = fa_text("معنای واقعی توان و رادیکال", size=54, color=C_TEXT, weight="BOLD").shift(UP * 0.85)
-        ep_sub = fa_text("از ضربِ ساده تا کش آمدنِ پیوسته فضا", size=29, color=C_MUTED).next_to(ep_title, DOWN, buff=0.45)
-        flare = make_anamorphic_flare(C_YELLOW, width=9.4, height=0.68).next_to(ep_sub, DOWN, buff=0.26)
-        tagline = fa_text("بدون حفظ کردن حتی یک فرمول!", size=25, color=C_YELLOW).next_to(flare, DOWN, buff=0.28)
+        ep_title = fa_text("معنای واقعی توان و رادیکال", size=54, color=C_TEXT, weight="BOLD").shift(UP * 0.8)
+        ep_sub = fa_text("از ضربِ ساده تا کش آمدنِ پیوسته فضا", size=28, color=C_MUTED).next_to(ep_title, DOWN, buff=0.42)
+        flare = make_anamorphic_flare(C_YELLOW, width=8.8, height=0.58).next_to(ep_sub, DOWN, buff=0.25)
+        tagline = fa_text("یک قانون برای تمام ریاضی", size=24, color=C_YELLOW).next_to(flare, DOWN, buff=0.25)
 
-        self.play(FadeIn(ep_title, shift=DOWN * 0.25), run_time=1.3)
-        self.play(FadeIn(ep_sub, shift=UP * 0.18), FadeIn(flare, scale=0.8), run_time=1.2)
-        self.play(FadeIn(tagline, shift=UP * 0.18), run_time=1.1)
-        self.wait(4.5)
+        self.play(FadeIn(ep_title, shift=DOWN * 0.22), run_time=1.3)
+        self.play(FadeIn(ep_sub, shift=UP * 0.16), FadeIn(flare, scale=0.78), run_time=1.2)
+        self.play(FadeIn(tagline, shift=UP * 0.16), run_time=1.0)
+        self.wait(4.2)
 
-        self.clear_foreground(run_time=1.0)
+        self.clear_foreground(run_time=0.9)
 
 
 # ==============================================================================
-# فصل ۲: جادوی کش آمدن فضا و قانون مادر توان‌ها (زرد طلایی + سفید گرم + سبز)
+# فصل ۲: کش آمدن یکنواخت فضا + رقص نمادها (a^m · a^n -> a^{m+n}) + قانون مادر
 # ==============================================================================
 class Scene2SpaceScaling(StudioScene):
     def construct(self):
-        badge = make_badge("فصل اول: توان یعنی کش آمدن فضا", C_YELLOW).to_edge(UP, buff=0.42)
-        self.play(FadeIn(badge, shift=DOWN * 0.18), run_time=0.9)
+        whisper = make_chapter_whisper("توان یعنی کش آمدن فضا", C_YELLOW)
+        self.play(FadeIn(whisper, shift=DOWN * 0.12), run_time=0.8)
 
-        num_line = NumberLine(
+        # محور مرجع ثابت در پایین + خط‌کش کش‌سان واقعی بالای آن (کل خط‌کش و درجه‌هایش کش می‌آیند!)
+        ref_line = NumberLine(
             x_range=[0, 9, 1],
-            length=11.2,
-            color=C_DIM,
-            include_numbers=True,
-            font_size=26,
-            include_tip=True,
-            decimal_number_config={"color": C_MUTED, "num_decimal_places": 0},
-        ).shift(DOWN * 0.55)
-
-        self.play(Create(num_line), run_time=1.6)
-        self.wait(2.2)
-
-        scale_t = ValueTracker(1.0)
-        tip_orb = make_glow_orb(C_YELLOW, diameter=0.56, max_alpha=0.82)
-        tip_orb.add_updater(lambda m: m.move_to(num_line.n2p(scale_t.get_value()) + UP * 0.45))
-
-        def get_stretch_bar():
-            val = scale_t.get_value()
-            p0 = num_line.n2p(0)
-            p1 = num_line.n2p(val)
-            bar_glow = Line(p0 + UP * 0.45, p1 + UP * 0.45, stroke_color=C_YELLOW, stroke_width=14, stroke_opacity=0.14)
-            bar = Line(p0 + UP * 0.45, p1 + UP * 0.45, stroke_color=C_YELLOW, stroke_width=5.5)
-            drop = DashedLine(p1 + UP * 0.45, p1, color=C_MUTED, stroke_width=1.5)
-            ticks = VGroup()
-            for k in range(1, 5):
-                pk = num_line.n2p(val * k / 4.0)
-                ticks.add(Line(pk + UP * 0.36, pk + UP * 0.54, stroke_color=C_TEXT, stroke_width=1.6, stroke_opacity=0.7))
-            return VGroup(bar_glow, bar, ticks, drop)
-
-        stretch_visual = always_redraw(get_stretch_bar)
-
-        readout_label = fa_text("طولِ نوار واحد:", size=25, color=C_MUTED)
-        readout_val = DecimalNumber(1.00, num_decimal_places=2, color=C_YELLOW, font_size=40)
-        readout_val.add_updater(lambda d: d.set_value(scale_t.get_value()))
-        readout_group = VGroup(readout_val, readout_label).arrange(RIGHT, buff=0.35).shift(UP * 1.95)
-
-        step_tag = MathTex(r"2^0 = 1", color=C_GREEN).scale(1.22).shift(UP * 1.05)
-
-        self.play(FadeIn(stretch_visual), FadeIn(tip_orb), FadeIn(readout_group), Write(step_tag), run_time=1.3)
-        self.wait(3.2)
-
-        for target_v, tex_s, col, rt, pause in [
-            (2.0, r"2^1 = 2", C_TEXT, 2.4, 3.0),
-            (4.0, r"2^2 = 4", C_YELLOW, 2.4, 3.0),
-            (8.0, r"2^3 = 8", C_AMBER, 2.6, 3.8),
-        ]:
-            new_step = MathTex(tex_s, color=col).scale(1.22).move_to(step_tag)
-            self.play(scale_t.animate.set_value(target_v), Transform(step_tag, new_step), run_time=rt, rate_func=smooth)
-            self.wait(pause)
-
-        readout_val.clear_updaters()
-        tip_orb.clear_updaters()
-        self.play(FadeOut(Group(stretch_visual, tip_orb, readout_group, step_tag, num_line)), run_time=1.0)
-
-        # دو دنیای موازی: جمع (سفید گرم/کمی آبی) و ضرب (زرد طلایی)
-        top_title = fa_text("دنیای توان‌ها (جمع کردن گام‌ها)", size=25, color=C_TEXT).shift(UP * 2.15)
-        exp_line = NumberLine(
-            x_range=[0, 5, 1],
-            length=10.0,
-            color=C_MUTED,
-            include_numbers=True,
-            font_size=26,
-            decimal_number_config={"color": C_TEXT, "num_decimal_places": 0},
-        ).shift(UP * 1.2)
-
-        bot_title = fa_text("دنیای فضا (ضرب کردن مقیاس‌ها)", size=25, color=C_YELLOW).shift(DOWN * 0.45)
-        val_line = Line(LEFT * 5.0, RIGHT * 5.0, color=C_AMBER, stroke_width=2.0).shift(DOWN * 1.45)
-        val_ticks = VGroup()
-        for i, v_str in enumerate(["1", "2", "4", "8", "16", "32"]):
-            px = -5.0 + i * 2.0
-            tick = Line([px, -1.56, 0], [px, -1.34, 0], color=C_AMBER, stroke_width=2.0)
-            lbl = MathTex(v_str, color=C_YELLOW).scale(0.84).move_to([px, -1.92, 0])
-            val_ticks.add(VGroup(tick, lbl))
-
-        self.play(FadeIn(top_title), Create(exp_line), run_time=1.4)
-        self.play(FadeIn(bot_title), Create(val_line), FadeIn(val_ticks), run_time=1.4)
-        self.wait(3.0)
-
-        # گام اول: کمی آبی ملایم | گام دوم: سبز مدرن
-        arc_top_1 = CurvedArrow(exp_line.n2p(0) + UP * 0.15, exp_line.n2p(2) + UP * 0.15, angle=-0.48, color=C_BLUE, stroke_width=2.4)
-        lbl_top_1 = MathTex("+2", color=C_BLUE).scale(0.88).next_to(arc_top_1, UP, buff=0.1)
-        arc_top_2 = CurvedArrow(exp_line.n2p(2) + UP * 0.15, exp_line.n2p(5) + UP * 0.15, angle=-0.40, color=C_GREEN, stroke_width=2.4)
-        lbl_top_2 = MathTex("+3", color=C_GREEN).scale(0.88).next_to(arc_top_2, UP, buff=0.1)
-
-        arc_bot_1 = CurvedArrow([-5.0, -1.3, 0], [-1.0, -1.3, 0], angle=-0.48, color=C_BLUE, stroke_width=2.4)
-        lbl_bot_1 = MathTex(r"\times 2^2", color=C_BLUE).scale(0.88).next_to(arc_bot_1, UP, buff=0.1)
-        arc_bot_2 = CurvedArrow([-1.0, -1.3, 0], [5.0, -1.3, 0], angle=-0.38, color=C_GREEN, stroke_width=2.4)
-        lbl_bot_2 = MathTex(r"\times 2^3", color=C_GREEN).scale(0.88).next_to(arc_bot_2, UP, buff=0.1)
-
-        self.play(Create(arc_top_1), Write(lbl_top_1), Create(arc_bot_1), Write(lbl_bot_1), run_time=1.7)
-        self.wait(3.0)
-        self.play(Create(arc_top_2), Write(lbl_top_2), Create(arc_bot_2), Write(lbl_bot_2), run_time=1.8)
-        self.wait(3.5)
-
-        golden_card = make_card(
-            r"a^{x + y} = a^x \cdot a^y",
-            "قانون مادر: جمع در دنیای توان‌ها = ضرب در دنیای فضا",
-            C_YELLOW,
-            width=8.8,
-            height=1.72,
-        ).to_edge(DOWN, buff=0.35)
-        gold_aura = make_soft_aura(C_AMBER, width=9.6, height=2.6, max_alpha=0.22).move_to(golden_card)
-
-        self.play(
-            FadeOut(VGroup(val_ticks, val_line, bot_title, arc_bot_1, lbl_bot_1, arc_bot_2, lbl_bot_2)),
-            run_time=0.9,
-        )
-        self.play(FadeIn(gold_aura), FadeIn(golden_card, shift=UP * 0.25), run_time=1.2)
-        self.play(Indicate(golden_card[2], color=C_YELLOW, scale_factor=1.08), run_time=1.4)
-        self.wait(5.2)
-
-        self.clear_foreground(run_time=0.9)
-
-
-# ==============================================================================
-# فصل ۳: به عقب برگرداندن زمان (قرمز مرجانی + سبز + زرد + زوم مینیمال دوربین)
-# ==============================================================================
-class Scene3RewindingTime(StudioScene):
-    def construct(self):
-        badge = make_badge("فصل دوم: به عقب برگرداندن زمان", C_RED).to_edge(UP, buff=0.42)
-        self.play(FadeIn(badge, shift=DOWN * 0.18), run_time=0.9)
-
-        exps = [r"2^3", r"2^2", r"2^1", r"2^0", r"2^{-1}", r"2^{-2}", r"2^{-3}"]
-        vals = [r"8", r"4", r"2", r"1", r"\frac{1}{2}", r"\frac{1}{4}", r"\frac{1}{8}"]
-        xs = [-5.4, -3.6, -1.8, 0.0, 1.8, 3.6, 5.4]
-
-        exp_mobs = VGroup()
-        val_mobs = VGroup()
-        for i, (e_s, v_s, x) in enumerate(zip(exps, vals, xs)):
-            col = C_YELLOW if i < 3 else (C_GREEN if i == 3 else C_RED)
-            exp_mobs.add(MathTex(e_s, color=col).scale(1.12).move_to([x, 1.35, 0]))
-            val_mobs.add(MathTex(v_s, color=C_TEXT).scale(1.0).move_to([x, 0.45, 0]))
-
-        self.play(
-            LaggedStart(*[FadeIn(exp_mobs[i], shift=DOWN * 0.18) for i in range(3)], lag_ratio=0.3),
-            LaggedStart(*[FadeIn(val_mobs[i], shift=UP * 0.18) for i in range(3)], lag_ratio=0.3),
-            run_time=1.9,
-        )
-        self.wait(2.8)
-
-        arrows = VGroup()
-        div_lbls = VGroup()
-        for i in range(6):
-            arc = CurvedArrow(
-                exp_mobs[i].get_top() + UP * 0.1,
-                exp_mobs[i + 1].get_top() + UP * 0.1,
-                angle=-0.82,
-                color=C_MUTED,
-                tip_length=0.15,
-                stroke_width=1.8,
-            )
-            lbl = MathTex(r"\div 2", color=C_MUTED).scale(0.70).next_to(arc, UP, buff=0.08)
-            arrows.add(arc)
-            div_lbls.add(lbl)
-
-        self.play(Create(arrows[0]), FadeIn(div_lbls[0]), run_time=0.9)
-        self.play(Create(arrows[1]), FadeIn(div_lbls[1]), run_time=0.9)
-        self.wait(2.5)
-
-        self.play(Create(arrows[2]), FadeIn(div_lbls[2]), run_time=1.0)
-        self.play(Write(exp_mobs[3]), Write(val_mobs[3]), run_time=1.0)
-        zero_rect = SurroundingRectangle(VGroup(exp_mobs[3], val_mobs[3]), color=C_GREEN, buff=0.2, corner_radius=0.14, stroke_width=1.8)
-        self.play(Create(zero_rect), run_time=0.8)
-
-        zero_note = fa_text("صفر بار کشش = طولِ واحد دست‌نخورده (یک) باقی می‌ماند!", size=24, color=C_GREEN).shift(
-            DOWN * 0.85
-        )
-        self.play(FadeIn(zero_note, shift=UP * 0.18), run_time=1.0)
-        self.wait(4.2)
-
-        zero_proof = MathTex(r"a^x \cdot a^0 = a^{x+0} = a^x \implies a^0 = 1", color=C_TEXT).scale(0.95).shift(
-            DOWN * 1.75
-        )
-        self.play(Write(zero_proof), run_time=1.8)
-        self.wait(3.8)
-        self.play(FadeOut(zero_note), FadeOut(zero_proof), run_time=0.8)
-
-        for i in [3, 4, 5]:
-            self.play(Create(arrows[i]), FadeIn(div_lbls[i]), run_time=0.9)
-            self.play(Write(exp_mobs[i + 1]), Write(val_mobs[i + 1]), run_time=0.9)
-            self.wait(1.1)
-
-        neg_rect = SurroundingRectangle(
-            VGroup(exp_mobs[4], exp_mobs[5], exp_mobs[6], val_mobs[4], val_mobs[5], val_mobs[6]),
-            color=C_RED,
-            buff=0.22,
-            corner_radius=0.14,
-            stroke_width=1.8,
-        )
-        self.play(Create(neg_rect), run_time=0.9)
-        self.wait(3.2)
-
-        self.play(FadeOut(VGroup(exp_mobs, val_mobs, arrows, div_lbls, zero_rect, neg_rect)), run_time=0.9)
-
-        nl = NumberLine(
-            x_range=[-1, 4, 1],
-            length=11.0,
-            color=C_DIM,
-            include_numbers=True,
-            font_size=26,
-            include_tip=True,
-            decimal_number_config={"color": C_MUTED, "num_decimal_places": 0},
-        ).shift(DOWN * 0.45)
-
-        neg_zone = Line(nl.n2p(-1), nl.n2p(0), stroke_color=C_RED, stroke_width=6, stroke_opacity=0.35)
-        neg_zone_lbl = fa_text("اعداد منفی (هرگز واردش نمی‌شویم!)", size=21, color=C_RED).next_to(
-            neg_zone, DOWN, buff=0.58
-        )
-
-        shrink_t = ValueTracker(4.0)
-        shrink_orb = make_glow_orb(C_YELLOW, diameter=0.48, max_alpha=0.82)
-        shrink_orb.add_updater(lambda m: m.move_to(nl.n2p(shrink_t.get_value()) + UP * 0.35))
-
-        def get_shrink_seg():
-            v = shrink_t.get_value()
-            p0 = nl.n2p(0)
-            pv = nl.n2p(v)
-            col = C_GREEN if v >= 1 else C_RED
-            seg_glow = Line(p0 + UP * 0.35, pv + UP * 0.35, stroke_color=col, stroke_width=13, stroke_opacity=0.14)
-            seg = Line(p0 + UP * 0.35, pv + UP * 0.35, stroke_color=col, stroke_width=5.5)
-            return VGroup(seg_glow, seg)
-
-        shrink_vis = always_redraw(get_shrink_seg)
-
-        anchor_x = nl.n2p(0.45)[0]
-        val_display = DecimalNumber(4.000, num_decimal_places=3, color=C_TEXT, font_size=38).move_to([anchor_x + 0.8, 1.05, 0])
-        val_display.add_updater(lambda d: d.set_value(shrink_t.get_value()))
-        eq_sign = MathTex("=", color=C_MUTED).scale(1.12).next_to(val_display, LEFT, buff=0.18)
-        exp_badge = MathTex(r"2^2", color=C_YELLOW).scale(1.22).next_to(eq_sign, LEFT, buff=0.18)
-
-        self.play(Create(nl), Create(neg_zone), FadeIn(neg_zone_lbl), run_time=1.3)
-        self.play(FadeIn(shrink_vis), FadeIn(shrink_orb), FadeIn(exp_badge), FadeIn(eq_sign), FadeIn(val_display), run_time=1.0)
-        self.wait(1.8)
-
-        steps = [
-            (2.0, r"2^1", C_YELLOW, 1.5),
-            (1.0, r"2^0", C_GREEN, 1.6),
-            (0.5, r"2^{-1}", C_RED, 1.7),
-            (0.25, r"2^{-2}", C_RED, 1.7),
-        ]
-        for target_v, tex_s, col, rt in steps:
-            new_b = MathTex(tex_s, color=col).scale(1.22).move_to(exp_badge)
-            self.play(shrink_t.animate.set_value(target_v), Transform(exp_badge, new_b), run_time=rt)
-            self.wait(1.4)
-
-        self.play(
-            self.camera.frame.animate.scale(0.55).move_to(nl.n2p(0.45) + UP * 0.25),
-            run_time=2.0,
-            rate_func=smooth,
-        )
-        new_b_neg3 = MathTex(r"2^{-3}", color=C_RED).scale(1.22).move_to(exp_badge)
-        self.play(shrink_t.animate.set_value(0.125), Transform(exp_badge, new_b_neg3), run_time=1.8)
-        self.wait(1.8)
-
-        new_b_neg4 = MathTex(r"2^{-4}", color=C_RED).scale(1.22).move_to(exp_badge)
-        self.play(shrink_t.animate.set_value(0.0625), Transform(exp_badge, new_b_neg4), run_time=1.8)
-        self.wait(2.8)
-
-        val_display.clear_updaters()
-        shrink_orb.clear_updaters()
-        self.play(Restore(self.camera.frame), run_time=1.6)
-        self.play(FadeOut(Group(nl, neg_zone, neg_zone_lbl, shrink_vis, shrink_orb, exp_badge, eq_sign, val_display)), run_time=0.8)
-
-        c1 = make_card(r"a^0 = 1 \quad (a \neq 0)", "بدون کشش: عددِ واحد ثابت می‌ماند", C_GREEN, width=5.8)
-        c2 = make_card(r"a^{-n} = \frac{1}{a^n}", "توان منفی = فشرده‌سازی به سمت صفر", C_RED, width=5.8)
-        cards = VGroup(c1, c2).arrange(RIGHT, buff=0.6).shift(DOWN * 0.15)
-        self.play(FadeIn(cards, shift=UP * 0.22), run_time=1.2)
-        self.wait(4.5)
-
-        self.clear_foreground(run_time=0.9)
-
-
-# ==============================================================================
-# فصل ۴: شکستن زمان به نیم‌گام‌ها (سبز مدرن + زرد طلایی + بنفش + سفید گرم)
-# ==============================================================================
-class Scene4FractionalHalfSteps(StudioScene):
-    def construct(self):
-        badge = make_badge("فصل سوم: شکستن زمان به نیم‌گام‌ها", C_GREEN).to_edge(UP, buff=0.42)
-        self.play(FadeIn(badge, shift=DOWN * 0.18), run_time=0.9)
-
-        nl = NumberLine(
-            x_range=[0, 10, 1],
             length=11.4,
             color=C_DIM,
             include_numbers=True,
             font_size=25,
             include_tip=True,
             decimal_number_config={"color": C_MUTED, "num_decimal_places": 0},
-        ).shift(DOWN * 0.55)
-        self.play(Create(nl), run_time=1.3)
+        ).shift(DOWN * 0.85)
 
-        time_t = ValueTracker(0.0)
+        self.play(Create(ref_line), run_time=1.5)
+        self.wait(1.8)
 
-        slider_bg = Line(LEFT * 3.0, RIGHT * 3.0, stroke_color=C_BORDER, stroke_width=5).shift(UP * 1.95)
-        slider_t0 = MathTex("t = 0", color=C_MUTED).scale(0.78).next_to(slider_bg, LEFT, buff=0.25)
-        slider_t1 = MathTex("t = 1", color=C_YELLOW).scale(0.78).next_to(slider_bg, RIGHT, buff=0.25)
+        scale_t = ValueTracker(1.0)
+        tip_orb = make_glow_orb(C_YELLOW, diameter=0.48, max_alpha=0.82)
+        tip_orb.add_updater(lambda m: m.move_to(ref_line.n2p(scale_t.get_value()) + UP * 0.55))
 
-        bar_orb = make_glow_orb(C_GREEN, diameter=0.54, max_alpha=0.82)
-        bar_orb.add_updater(lambda m: m.move_to(nl.n2p(9.0 ** time_t.get_value()) + UP * 0.42))
+        def get_elastic_space():
+            s = scale_t.get_value()
+            p0 = ref_line.n2p(0) + UP * 0.55
+            p1 = ref_line.n2p(s) + UP * 0.55
+            # نوار کش‌سان طلایی + ۸ درجه داخلی که همگی هم‌زمان با فضا کش می‌آیند!
+            bar = Line(p0, p1, stroke_color=C_YELLOW, stroke_width=4.8)
+            bar_glow = Line(p0, p1, stroke_color=C_AMBER, stroke_width=12, stroke_opacity=0.14)
+            ticks = VGroup()
+            for k in range(0, 9):
+                x_pos = s * (k / 8.0)
+                pk = ref_line.n2p(x_pos) + UP * 0.55
+                h = 0.22 if k % 4 == 0 else (0.14 if k % 2 == 0 else 0.08)
+                col = C_TEXT if k % 4 == 0 else C_YELLOW
+                ticks.add(Line(pk + DOWN * h, pk + UP * h, stroke_color=col, stroke_width=1.8, stroke_opacity=0.85))
+            drop = DashedLine(p1, ref_line.n2p(s), color=C_MUTED, stroke_width=1.3)
+            return VGroup(bar_glow, bar, ticks, drop)
 
-        def get_slider_knob():
-            t = time_t.get_value()
-            pos = slider_bg.point_from_proportion(t)
-            fill_line = Line(slider_bg.get_start(), pos, stroke_color=C_GREEN, stroke_width=5)
-            knob = Dot(pos, color=C_TEXT, radius=0.095)
-            return VGroup(fill_line, knob)
+        elastic_space = always_redraw(get_elastic_space)
 
-        def get_exp_bar():
-            t = time_t.get_value()
-            val = 9.0 ** t
-            p0 = nl.n2p(0)
-            pv = nl.n2p(val)
-            bar_glow = Line(p0 + UP * 0.42, pv + UP * 0.42, stroke_color=C_GREEN, stroke_width=14, stroke_opacity=0.14)
-            bar = Line(p0 + UP * 0.42, pv + UP * 0.42, stroke_color=C_GREEN, stroke_width=5.5)
-            drop = DashedLine(pv + UP * 0.42, pv, color=C_MUTED, stroke_width=1.5)
-            return VGroup(bar_glow, bar, drop)
+        step_tex = MathTex(r"2^0", r"=", r"1.00", color=C_TEXT).scale(1.35).shift(UP * 1.45)
+        step_tex[0].set_color(C_GREEN)
+        step_tex[1].set_color(C_DIM)
+        live_num = DecimalNumber(1.00, num_decimal_places=2, color=C_YELLOW, font_size=48).move_to(step_tex[2])
+        live_num.add_updater(lambda d: d.set_value(scale_t.get_value()))
+        exp_sym = step_tex[0]
+        eq_sym = step_tex[1]
 
-        slider_knob = always_redraw(get_slider_knob)
-        exp_bar = always_redraw(get_exp_bar)
+        self.play(FadeIn(elastic_space), FadeIn(tip_orb), Write(exp_sym), Write(eq_sym), FadeIn(live_num), run_time=1.3)
+        self.wait(2.8)
 
-        val_num = DecimalNumber(1.00, num_decimal_places=2, color=C_YELLOW, font_size=38).shift(UP * 0.95 + RIGHT * 1.2)
-        val_num.add_updater(lambda d: d.set_value(9.0 ** time_t.get_value()))
-        t_num = DecimalNumber(0.00, num_decimal_places=2, color=C_GREEN, font_size=34).shift(UP * 0.95 + LEFT * 1.6)
-        t_num.add_updater(lambda d: d.set_value(time_t.get_value()))
-        t_lbl = MathTex("t =", color=C_MUTED).scale(0.95).next_to(t_num, LEFT, buff=0.15)
-        v_lbl = MathTex(r"9^t =", color=C_MUTED).scale(1.0).next_to(val_num, LEFT, buff=0.15)
+        for target_v, tex_s, col, rt, pause in [
+            (2.0, r"2^1", C_TEXT, 2.3, 2.6),
+            (4.0, r"2^2", C_YELLOW, 2.3, 2.6),
+            (8.0, r"2^3", C_AMBER, 2.5, 3.2),
+        ]:
+            new_e = MathTex(tex_s, color=col).scale(1.35).move_to(exp_sym)
+            self.play(scale_t.animate.set_value(target_v), Transform(exp_sym, new_e), run_time=rt, rate_func=smooth)
+            self.wait(pause)
+
+        live_num.clear_updaters()
+        tip_orb.clear_updaters()
+        self.play(FadeOut(Group(elastic_space, tip_orb, exp_sym, eq_sym, live_num, ref_line)), run_time=0.9)
+
+        # --- رقص نمادها: ادغام فیزیکی a^m · a^n -> a^{m+n} ---
+        a_left = MathTex("a", color=C_TEXT).scale(1.9).move_to(LEFT * 1.55)
+        m_exp = MathTex("m", color=C_BLUE).scale(1.2).move_to(a_left.get_corner(UR) + RIGHT * 0.28 + UP * 0.18)
+        dot_op = MathTex(r"\cdot", color=C_MUTED).scale(1.8).move_to(ORIGIN)
+        a_right = MathTex("a", color=C_TEXT).scale(1.9).move_to(RIGHT * 1.15)
+        n_exp = MathTex("n", color=C_GREEN).scale(1.2).move_to(a_right.get_corner(UR) + RIGHT * 0.28 + UP * 0.18)
+
+        self.play(Write(a_left), Write(m_exp), Write(dot_op), Write(a_right), Write(n_exp), run_time=1.5)
+        self.wait(2.2)
+
+        # ادغام دو پایه به یک پایه در مرکز و پرواز دو توان به بالا کنار هم با علامت +
+        a_center = MathTex("a", color=C_TEXT).scale(1.9).move_to(LEFT * 0.55)
+        m_target = a_center.get_corner(UR) + RIGHT * 0.35 + UP * 0.20
+        plus_sym = MathTex("+", color=C_YELLOW).scale(1.05).move_to(m_target + RIGHT * 0.52)
+        n_target = plus_sym.get_center() + RIGHT * 0.50
 
         self.play(
-            Create(slider_bg),
-            Write(slider_t0),
-            Write(slider_t1),
-            FadeIn(slider_knob),
-            FadeIn(exp_bar),
-            FadeIn(bar_orb),
-            FadeIn(t_lbl),
-            FadeIn(t_num),
-            FadeIn(v_lbl),
-            FadeIn(val_num),
-            run_time=1.3,
+            FadeOut(dot_op, scale=0.5),
+            a_left.animate.move_to(a_center.get_center()),
+            a_right.animate.move_to(a_center.get_center()).set_opacity(0.0),
+            m_exp.animate.move_to(m_target),
+            n_exp.animate.move_to(n_target),
+            FadeIn(plus_sym, scale=0.6),
+            run_time=1.7,
+            rate_func=smooth,
         )
-        self.wait(2.5)
-
-        self.play(time_t.animate.set_value(1.0), run_time=3.0, rate_func=smooth)
-        self.wait(2.8)
-
-        self.play(time_t.animate.set_value(0.0), run_time=1.2)
-        self.wait(1.2)
-        self.play(time_t.animate.set_value(0.5), run_time=2.6, rate_func=smooth)
-
-        mid_marker = Dot(nl.n2p(3), color=C_GREEN, radius=0.11)
-        wrong_mid = Dot(nl.n2p(5), color=C_RED, radius=0.085)
-        wrong_cross = Cross(wrong_mid, stroke_color=C_RED, stroke_width=2.6).scale(1.7)
-        wrong_lbl = fa_text("میانگین جمعی (اشتباه!)", size=20, color=C_RED).next_to(wrong_mid, DOWN, buff=0.58)
-        right_lbl = fa_text("نیم‌گامِ ضربی!", size=21, color=C_GREEN).next_to(mid_marker, DOWN, buff=0.58)
-
-        self.play(FadeIn(wrong_mid), Create(wrong_cross), FadeIn(wrong_lbl), run_time=1.2)
-        self.wait(2.8)
-        self.play(FadeIn(mid_marker), FadeIn(right_lbl), Flash(mid_marker, color=C_GREEN), run_time=1.2)
-        self.wait(3.2)
-
-        proof_half = MathTex(
-            r"9^{\frac{1}{2}} \cdot 9^{\frac{1}{2}}",
-            r"=",
-            r"9^{\frac{1}{2} + \frac{1}{2}}",
-            r"=",
-            r"9^1 = 9",
-            r"\implies",
-            r"9^{\frac{1}{2}} = \sqrt{9} = 3",
-        ).scale(0.95).to_edge(DOWN, buff=0.55)
-        proof_half[0].set_color(C_GREEN)
-        proof_half[4].set_color(C_TEXT)
-        proof_half[6].set_color(C_YELLOW)
-
-        self.play(FadeOut(wrong_mid), FadeOut(wrong_cross), FadeOut(wrong_lbl), FadeOut(right_lbl), run_time=0.7)
-        self.play(Write(proof_half[:5]), run_time=2.0)
+        self.remove(a_right)
         self.wait(2.4)
-        self.play(Write(proof_half[5:]), run_time=1.6)
-        self.wait(4.2)
 
-        val_num.clear_updaters()
-        t_num.clear_updaters()
-        bar_orb.clear_updaters()
+        self.play(FadeOut(VGroup(a_left, m_exp, plus_sym, n_exp), shift=UP * 0.2), run_time=0.8)
+
+        # --- دو دنیای موازی: دنیای جمع (بالا) و دنیای ضرب (پایین) ---
+        top_lbl = fa_text("دنیای توان‌ها (جمع)", size=23, color=C_MUTED).shift(UP * 2.25)
+        exp_line = NumberLine(
+            x_range=[0, 5, 1],
+            length=10.0,
+            color=C_MUTED,
+            include_numbers=True,
+            font_size=25,
+            decimal_number_config={"color": C_TEXT, "num_decimal_places": 0},
+        ).shift(UP * 1.35)
+
+        bot_lbl = fa_text("دنیای فضا (ضرب)", size=23, color=C_YELLOW).shift(DOWN * 0.25)
+        val_line = Line(LEFT * 5.0, RIGHT * 5.0, color=C_AMBER, stroke_width=2.0).shift(DOWN * 1.2)
+        val_ticks = VGroup()
+        for i, v_str in enumerate(["1", "2", "4", "8", "16", "32"]):
+            px = -5.0 + i * 2.0
+            tick = Line([px, -1.32, 0], [px, -1.08, 0], color=C_AMBER, stroke_width=2.0)
+            lbl = MathTex(v_str, color=C_YELLOW).scale(0.84).move_to([px, -1.68, 0])
+            val_ticks.add(VGroup(tick, lbl))
+
+        self.play(FadeIn(top_lbl), Create(exp_line), FadeIn(bot_lbl), Create(val_line), FadeIn(val_ticks), run_time=1.5)
+        self.wait(2.2)
+
+        arc_t1 = CurvedArrow(exp_line.n2p(0) + UP * 0.14, exp_line.n2p(2) + UP * 0.14, angle=-0.46, color=C_BLUE, stroke_width=2.3)
+        lt1 = MathTex("+2", color=C_BLUE).scale(0.86).next_to(arc_t1, UP, buff=0.1)
+        arc_b1 = CurvedArrow([-5.0, -1.06, 0], [-1.0, -1.06, 0], angle=-0.46, color=C_BLUE, stroke_width=2.3)
+        lb1 = MathTex(r"\times 4", color=C_BLUE).scale(0.86).next_to(arc_b1, UP, buff=0.1)
+
+        arc_t2 = CurvedArrow(exp_line.n2p(2) + UP * 0.14, exp_line.n2p(5) + UP * 0.14, angle=-0.38, color=C_GREEN, stroke_width=2.3)
+        lt2 = MathTex("+3", color=C_GREEN).scale(0.86).next_to(arc_t2, UP, buff=0.1)
+        arc_b2 = CurvedArrow([-1.0, -1.06, 0], [5.0, -1.06, 0], angle=-0.36, color=C_GREEN, stroke_width=2.3)
+        lb2 = MathTex(r"\times 8", color=C_GREEN).scale(0.86).next_to(arc_b2, UP, buff=0.1)
+
+        self.play(Create(arc_t1), Write(lt1), Create(arc_b1), Write(lb1), run_time=1.6)
+        self.wait(2.6)
+        self.play(Create(arc_t2), Write(lt2), Create(arc_b2), Write(lb2), run_time=1.7)
+        self.wait(3.0)
+
+        # قانون مادر خالص و بدون جعبه با خط نوری طلایی
         self.play(
-            FadeOut(
-                Group(nl, slider_bg, slider_t0, slider_t1, slider_knob, exp_bar, bar_orb, t_lbl, t_num, v_lbl, val_num, mid_marker, proof_half)
-            ),
-            run_time=1.0,
+            FadeOut(VGroup(top_lbl, exp_line, bot_lbl, val_line, val_ticks, arc_t1, lt1, arc_b1, lb1, arc_t2, lt2, arc_b2, lb2)),
+            run_time=0.9,
         )
 
-        # شکستن ۱ به ۸ در سه گام (رنگ‌های گرم: سفید -> سبز -> زرد -> طلایی)
-        sub_h = fa_text("شکستن یک گام کامل به سه گام مساوی (ریشه سوم)", size=27, color=C_TEXT).shift(UP * 2.15)
-        self.play(FadeIn(sub_h, shift=DOWN * 0.18), run_time=0.9)
+        mother_law = MathTex(r"a^{x + y}", r"=", r"a^x \cdot a^y", color=C_TEXT).scale(1.85).shift(UP * 0.25)
+        mother_law[0].set_color(C_YELLOW)
+        mother_law[1].set_color(C_DIM)
+        mother_law[2].set_color(C_TEXT)
+        underline = Line(LEFT * 3.8, RIGHT * 3.8, stroke_color=C_YELLOW, stroke_width=2.0).next_to(mother_law, DOWN, buff=0.35)
+        gold_aura = make_soft_aura(C_AMBER, width=8.2, height=2.6, max_alpha=0.22).move_to(mother_law)
+        sub_whisper = fa_text("قانون مادر", size=24, color=C_MUTED).next_to(underline, DOWN, buff=0.3)
 
-        pts = [LEFT * 4.8 + UP * 0.4, LEFT * 1.6 + UP * 0.4, RIGHT * 1.6 + UP * 0.4, RIGHT * 4.8 + UP * 0.4]
-        track = Line(pts[0], pts[-1], color=C_BORDER, stroke_width=2.5)
-        dots = VGroup(*[Dot(p, color=col, radius=0.10) for p, col in zip(pts, [C_MUTED, C_GREEN, C_YELLOW, C_AMBER])])
-        val_tags = VGroup(
-            MathTex("1", color=C_MUTED).next_to(dots[0], DOWN, buff=0.25),
-            MathTex("2", color=C_GREEN).next_to(dots[1], DOWN, buff=0.25),
-            MathTex("4", color=C_YELLOW).next_to(dots[2], DOWN, buff=0.25),
-            MathTex("8", color=C_AMBER).next_to(dots[3], DOWN, buff=0.25),
-        )
-        exp_tags = VGroup(
-            MathTex(r"8^0", color=C_DIM).scale(0.85).next_to(val_tags[0], DOWN, buff=0.18),
-            MathTex(r"8^{\frac{1}{3}}", color=C_GREEN).scale(0.95).next_to(val_tags[1], DOWN, buff=0.18),
-            MathTex(r"8^{\frac{2}{3}}", color=C_YELLOW).scale(0.95).next_to(val_tags[2], DOWN, buff=0.18),
-            MathTex(r"8^{\frac{3}{3}}", color=C_AMBER).scale(0.95).next_to(val_tags[3], DOWN, buff=0.18),
-        )
-
-        arcs_3 = VGroup()
-        lbls_3 = VGroup()
-        for i in range(3):
-            a = CurvedArrow(pts[i] + UP * 0.14, pts[i + 1] + UP * 0.14, angle=-0.52, color=C_GREEN, stroke_width=2.2)
-            l = MathTex(r"\times \sqrt[3]{8}", color=C_GREEN).scale(0.80).next_to(a, UP, buff=0.12)
-            arcs_3.add(a)
-            lbls_3.add(l)
-
-        self.play(
-            Create(track),
-            FadeIn(dots[0]),
-            FadeIn(dots[3]),
-            Write(val_tags[0]),
-            Write(val_tags[3]),
-            Write(exp_tags[0]),
-            Write(exp_tags[3]),
-            run_time=1.3,
-        )
-        self.wait(2.0)
-
-        for i in range(3):
-            anims = [Create(arcs_3[i]), Write(lbls_3[i])]
-            if i < 2:
-                anims += [FadeIn(dots[i + 1], scale=1.2), Write(val_tags[i + 1]), Write(exp_tags[i + 1])]
-            self.play(*anims, run_time=1.5)
-            self.wait(1.6)
-
-        highlight_23 = SurroundingRectangle(
-            VGroup(dots[2], val_tags[2], exp_tags[2]),
-            color=C_YELLOW,
-            buff=0.22,
-            corner_radius=0.16,
-            stroke_width=1.8,
-        )
-        self.play(Create(highlight_23), run_time=0.9)
-        self.wait(3.2)
-
-        gen_card = make_card(
-            r"a^{\frac{m}{n}} = \sqrt[n]{a^m} = \left(\sqrt[n]{a}\right)^m",
-            "مخرج کسر = به چند تکه بشکنیم  |  صورت کسر = چند تکه برداریم",
-            C_YELLOW,
-            width=9.8,
-            height=1.75,
-        ).to_edge(DOWN, buff=0.35)
-
-        self.play(FadeIn(gen_card, shift=UP * 0.24), run_time=1.2)
-        self.wait(5.2)
+        self.play(FadeIn(gold_aura), Write(mother_law), run_time=1.5)
+        self.play(GrowFromCenter(underline), FadeIn(sub_whisper, shift=UP * 0.12), run_time=1.0)
+        self.wait(4.6)
 
         self.clear_foreground(run_time=0.9)
 
 
 # ==============================================================================
-# فصل ۵: هندسه دو‌بعدی مینیمال و مکعب سه‌بعدی (ThreeDScene با پالت گرم و بنفش)
+# فصل ۳: بازگشت زمان و شیرجه میکروسکوپی فراکتالی به سمت صفر (MovingCameraScene)
+# ==============================================================================
+class Scene3FractalRewind(StudioScene):
+    def construct(self):
+        whisper = make_chapter_whisper("به عقب برگرداندن زمان", C_RED)
+        self.play(FadeIn(whisper, shift=DOWN * 0.12), run_time=0.8)
+
+        # بخش اول: کشف آرام 2^0 = 1 بدون جعبه
+        exps = [r"2^3", r"2^2", r"2^1", r"2^0"]
+        vals = ["8", "4", "2", "1"]
+        xs = [-3.9, -1.3, 1.3, 3.9]
+
+        e_mobs = VGroup()
+        v_mobs = VGroup()
+        for i, (es, vs, x) in enumerate(zip(exps, vals, xs)):
+            col = C_YELLOW if i < 3 else C_GREEN
+            e_mobs.add(MathTex(es, color=col).scale(1.3).move_to([x, 1.15, 0]))
+            v_mobs.add(MathTex(vs, color=C_TEXT if i < 3 else C_GREEN).scale(1.18).move_to([x, 0.15, 0]))
+
+        self.play(
+            LaggedStart(*[FadeIn(e_mobs[i], shift=DOWN * 0.15) for i in range(3)], lag_ratio=0.28),
+            LaggedStart(*[FadeIn(v_mobs[i], shift=UP * 0.15) for i in range(3)], lag_ratio=0.28),
+            run_time=1.7,
+        )
+        self.wait(2.2)
+
+        div_arcs = VGroup()
+        div_lbls = VGroup()
+        for i in range(3):
+            a = CurvedArrow(
+                e_mobs[i].get_top() + UP * 0.14,
+                e_mobs[i + 1].get_top() + UP * 0.14,
+                angle=-0.75,
+                color=C_MUTED,
+                stroke_width=1.8,
+                tip_length=0.15,
+            )
+            l = MathTex(r"\div 2", color=C_MUTED).scale(0.76).next_to(a, UP, buff=0.08)
+            div_arcs.add(a)
+            div_lbls.add(l)
+
+        self.play(Create(div_arcs[0]), FadeIn(div_lbls[0]), run_time=0.85)
+        self.play(Create(div_arcs[1]), FadeIn(div_lbls[1]), run_time=0.85)
+        self.wait(1.8)
+
+        green_aura = make_soft_aura(C_GREEN, width=2.4, height=2.2, max_alpha=0.25).move_to([3.9, 0.65, 0])
+        self.play(Create(div_arcs[2]), FadeIn(div_lbls[2]), run_time=0.9)
+        self.play(FadeIn(green_aura), Write(e_mobs[3]), Write(v_mobs[3]), run_time=1.1)
+        self.wait(3.2)
+
+        # اثبات یک‌خطی خالص
+        proof_zero = MathTex(
+            r"a^x \cdot a^0 = a^{x+0} = a^x \quad \Longrightarrow \quad",
+            r"a^0 = 1",
+            color=C_TEXT,
+        ).scale(1.0).shift(DOWN * 1.45)
+        proof_zero[1].set_color(C_GREEN)
+        self.play(Write(proof_zero), run_time=2.0)
+        self.wait(3.8)
+
+        self.play(FadeOut(Group(e_mobs, v_mobs, div_arcs, div_lbls, green_aura, proof_zero, whisper)), run_time=0.9)
+
+        # --- بخش دوم: شیرجه میکروسکوپی در خط‌کش فراکتالی به سمت دیوار قرمز صفر! ---
+        # محور پیوسته از -0.8 تا 4.6؛ دیوار مرزی قرمز دقیقاً روی x = 0
+        nl = NumberLine(
+            x_range=[-0.8, 4.6, 1],
+            length=12.4,
+            color=C_DIM,
+            include_numbers=False,
+            include_tip=True,
+        ).shift(DOWN * 0.35)
+
+        p_zero = nl.n2p(0)
+        # دیوار ممنوعه صفر (قرمز مرجانی) + خط‌کشی مورب محو در ناحیه منفی
+        zero_wall = Line(p_zero + DOWN * 1.8, p_zero + UP * 2.2, stroke_color=C_RED, stroke_width=2.6)
+        zero_lbl = MathTex("0", color=C_RED).scale(0.85).next_to(p_zero, DOWN, buff=0.32)
+        neg_hatches = VGroup()
+        for k in range(1, 7):
+            px = nl.n2p(-k * 0.12)
+            neg_hatches.add(
+                Line(px + DOWN * 0.28, px + UP * 0.28 + RIGHT * 0.14, stroke_color=C_RED, stroke_width=1.2, stroke_opacity=0.25)
+            )
+        neg_word = fa_text("اعداد منفی", size=19, color=C_RED).move_to(nl.n2p(-0.42) + UP * 0.95)
+
+        # تیک‌های فراکتالی خودمتشابه در نقاط 4, 2, 1, 1/2, 1/4, 1/8, 1/16, 1/32
+        # هر تیک متناسب با فاصله‌اش از صفر مقیاس می‌گیرد تا هنگام زوم میکروسکوپی دقیقاً خوانا شود!
+        fractal_specs = [
+            (4.0, "4", r"2^2", C_AMBER, 0.28, 0.72),
+            (2.0, "2", r"2^1", C_YELLOW, 0.26, 0.68),
+            (1.0, "1", r"2^0", C_GREEN, 0.24, 0.62),
+            (0.5, r"\frac{1}{2}", r"2^{-1}", C_RED, 0.18, 0.44),
+            (0.25, r"\frac{1}{4}", r"2^{-2}", C_RED, 0.13, 0.30),
+            (0.125, r"\frac{1}{8}", r"2^{-3}", C_RED, 0.09, 0.19),
+            (0.0625, r"\frac{1}{16}", r"2^{-4}", C_RED, 0.06, 0.12),
+            (0.03125, r"\frac{1}{32}", r"2^{-5}", C_RED, 0.04, 0.075),
+        ]
+
+        ticks_grp = VGroup()
+        val_tags = VGroup()
+        exp_tags = VGroup()
+
+        for x_val, v_tex, e_tex, col, h_tick, sc in fractal_specs:
+            pt = nl.n2p(x_val)
+            tk = Line(pt + DOWN * h_tick, pt + UP * h_tick, stroke_color=col, stroke_width=max(1.0, 2.2 * sc))
+            vt = MathTex(v_tex, color=C_MUTED).scale(sc).move_to(pt + DOWN * (h_tick + 0.36 * sc))
+            et = MathTex(e_tex, color=col).scale(sc * 1.15).move_to(pt + UP * (h_tick + 0.42 * sc))
+            ticks_grp.add(tk)
+            val_tags.add(vt)
+            exp_tags.add(et)
+
+        self.play(
+            Create(nl),
+            Create(zero_wall),
+            Write(zero_lbl),
+            FadeIn(neg_hatches),
+            FadeIn(neg_word),
+            FadeIn(ticks_grp[:4]),
+            FadeIn(val_tags[:4]),
+            FadeIn(exp_tags[:3]),
+            run_time=1.6,
+        )
+        self.wait(1.8)
+
+        # نوار فشرده‌شونده که از ۴ به سمت صفر شیرجه می‌زند
+        shrink_t = ValueTracker(4.0)
+
+        def get_fractal_beam():
+            v = shrink_t.get_value()
+            p0 = nl.n2p(0)
+            pv = nl.n2p(v)
+            col = C_YELLOW if v > 1.05 else (C_GREEN if v > 0.8 else C_RED)
+            sw = max(1.2, min(5.0, 5.0 * (v / 2.0) ** 0.35))
+            beam = Line(p0, pv, stroke_color=col, stroke_width=sw)
+            tip = Dot(pv, radius=max(0.012, min(0.08, 0.075 * (v ** 0.42))), color=C_TEXT)
+            return VGroup(beam, tip)
+
+        beam_vis = always_redraw(get_fractal_beam)
+        self.play(FadeIn(beam_vis), run_time=0.8)
+        self.wait(1.2)
+
+        # گام‌های اولیه در نمای باز: 4 -> 2 -> 1 -> 1/2
+        self.play(shrink_t.animate.set_value(2.0), run_time=1.5, rate_func=smooth)
+        self.wait(1.0)
+        self.play(shrink_t.animate.set_value(1.0), run_time=1.5, rate_func=smooth)
+        self.wait(1.2)
+        self.play(shrink_t.animate.set_value(0.5), FadeIn(exp_tags[3]), run_time=1.6, rate_func=smooth)
+        self.wait(1.5)
+
+        # شیرجه میکروسکوپی ۱: زوم روی [0, 1] و آشکار شدن 1/4 و 1/8
+        self.play(
+            self.camera.frame.animate.scale(0.45).move_to(nl.n2p(0.32) + UP * 0.05),
+            FadeIn(ticks_grp[4]),
+            FadeIn(val_tags[4]),
+            FadeIn(ticks_grp[5]),
+            FadeIn(val_tags[5]),
+            run_time=2.0,
+            rate_func=smooth,
+        )
+        self.play(shrink_t.animate.set_value(0.25), FadeIn(exp_tags[4]), run_time=1.5, rate_func=smooth)
+        self.wait(1.3)
+
+        # شیرجه میکروسکوپی ۲: زوم عمیق‌تر روی [0, 0.35] و آشکار شدن 1/16
+        self.play(
+            self.camera.frame.animate.scale(0.52).move_to(nl.n2p(0.14) + UP * 0.02),
+            FadeIn(ticks_grp[6]),
+            FadeIn(val_tags[6]),
+            run_time=2.0,
+            rate_func=smooth,
+        )
+        self.play(shrink_t.animate.set_value(0.125), FadeIn(exp_tags[5]), run_time=1.5, rate_func=smooth)
+        self.wait(1.3)
+
+        # شیرجه میکروسکوپی ۳: زوم فوق‌عمیق روی [0, 0.14] و آشکار شدن 1/32
+        self.play(
+            self.camera.frame.animate.scale(0.52).move_to(nl.n2p(0.055) + UP * 0.01),
+            FadeIn(ticks_grp[7]),
+            FadeIn(val_tags[7]),
+            run_time=2.0,
+            rate_func=smooth,
+        )
+        self.play(shrink_t.animate.set_value(0.0625), FadeIn(exp_tags[6]), run_time=1.5, rate_func=smooth)
+        self.wait(1.2)
+        self.play(shrink_t.animate.set_value(0.03125), FadeIn(exp_tags[7]), run_time=1.5, rate_func=smooth)
+        self.wait(2.8)
+
+        # بازگشت آرام دوربین به نمای باز و نمایش خلاصه خالص بدون جعبه
+        self.play(Restore(self.camera.frame), run_time=2.0, rate_func=smooth)
+        self.clear_foreground(run_time=0.8)
+
+        s_zero = MathTex(r"a^0 = 1", color=C_GREEN).scale(1.45)
+        s_neg = MathTex(r"a^{-n} = \frac{1}{a^n}", color=C_RED).scale(1.45)
+        VGroup(s_zero, s_neg).arrange(RIGHT, buff=2.6).shift(UP * 0.25)
+        sub_zero = fa_text("توقف در واحد", size=22, color=C_MUTED).next_to(s_zero, DOWN, buff=0.45)
+        sub_neg = fa_text("فشرده‌سازی به سمت صفر", size=22, color=C_MUTED).next_to(s_neg, DOWN, buff=0.45)
+
+        self.play(Write(s_zero), FadeIn(sub_zero), Write(s_neg), FadeIn(sub_neg), run_time=1.6)
+        self.wait(4.2)
+
+        self.clear_foreground(run_time=0.9)
+
+
+# ==============================================================================
+# فصل ۴: راز نیم‌گام‌ها + پیانو و موج صوتی (2^{1/12}) + پرواز مخرج به فرجه رادیکال!
+# ==============================================================================
+class Scene4MusicOfFractions(StudioScene):
+    def construct(self):
+        whisper = make_chapter_whisper("نیم‌گام‌ها و موسیقی توان‌های کسری", C_GREEN)
+        self.play(FadeIn(whisper, shift=DOWN * 0.12), run_time=0.8)
+
+        # --- بخش ۱: نیم‌گام ضربی بین ۱ و ۹ ---
+        nl = NumberLine(
+            x_range=[0, 10, 1],
+            length=11.4,
+            color=C_DIM,
+            include_numbers=True,
+            font_size=24,
+            include_tip=True,
+            decimal_number_config={"color": C_MUTED, "num_decimal_places": 0},
+        ).shift(DOWN * 0.65)
+        self.play(Create(nl), run_time=1.2)
+
+        time_t = ValueTracker(0.0)
+        slider_bg = Line(LEFT * 2.8, RIGHT * 2.8, stroke_color=C_HAIR, stroke_width=3.5).shift(UP * 1.9)
+        st0 = MathTex("t = 0", color=C_MUTED).scale(0.75).next_to(slider_bg, LEFT, buff=0.25)
+        st1 = MathTex("t = 1", color=C_YELLOW).scale(0.75).next_to(slider_bg, RIGHT, buff=0.25)
+
+        bar_orb = make_glow_orb(C_GREEN, diameter=0.48, max_alpha=0.82)
+        bar_orb.add_updater(lambda m: m.move_to(nl.n2p(9.0 ** time_t.get_value()) + UP * 0.42))
+
+        def get_knob():
+            pos = slider_bg.point_from_proportion(time_t.get_value())
+            return VGroup(Line(slider_bg.get_start(), pos, stroke_color=C_GREEN, stroke_width=4), Dot(pos, color=C_TEXT, radius=0.085))
+
+        def get_bar():
+            val = 9.0 ** time_t.get_value()
+            p0 = nl.n2p(0) + UP * 0.42
+            pv = nl.n2p(val) + UP * 0.42
+            return VGroup(Line(p0, pv, stroke_color=C_GREEN, stroke_width=5), DashedLine(pv, nl.n2p(val), color=C_MUTED, stroke_width=1.4))
+
+        knob_vis = always_redraw(get_knob)
+        bar_vis = always_redraw(get_bar)
+
+        val_dec = DecimalNumber(1.00, num_decimal_places=2, color=C_YELLOW, font_size=40).shift(UP * 0.95 + RIGHT * 1.1)
+        val_dec.add_updater(lambda d: d.set_value(9.0 ** time_t.get_value()))
+        t_dec = DecimalNumber(0.00, num_decimal_places=2, color=C_GREEN, font_size=34).shift(UP * 0.95 + LEFT * 1.5)
+        t_dec.add_updater(lambda d: d.set_value(time_t.get_value()))
+        t_lbl = MathTex("t =", color=C_MUTED).scale(0.9).next_to(t_dec, LEFT, buff=0.14)
+        v_lbl = MathTex("9^t =", color=C_MUTED).scale(0.95).next_to(val_dec, LEFT, buff=0.14)
+
+        self.play(
+            Create(slider_bg),
+            Write(st0),
+            Write(st1),
+            FadeIn(knob_vis),
+            FadeIn(bar_vis),
+            FadeIn(bar_orb),
+            FadeIn(t_lbl),
+            FadeIn(t_dec),
+            FadeIn(v_lbl),
+            FadeIn(val_dec),
+            run_time=1.2,
+        )
+        self.play(time_t.animate.set_value(1.0), run_time=2.6, rate_func=smooth)
+        self.wait(1.6)
+        self.play(time_t.animate.set_value(0.5), run_time=2.2, rate_func=smooth)
+
+        wrong_dot = Dot(nl.n2p(5), color=C_RED, radius=0.085)
+        wrong_x = Cross(wrong_dot, stroke_color=C_RED, stroke_width=2.6).scale(1.6)
+        mid_dot = Dot(nl.n2p(3), color=C_GREEN, radius=0.105)
+        proof_half = MathTex(
+            r"9^{\frac{1}{2}} \cdot 9^{\frac{1}{2}} = 9^1 \implies",
+            r"9^{\frac{1}{2}} = \sqrt{9} = 3",
+            color=C_TEXT,
+        ).scale(0.95).to_edge(DOWN, buff=0.55)
+        proof_half[1].set_color(C_YELLOW)
+
+        self.play(FadeIn(wrong_dot), Create(wrong_x), run_time=1.0)
+        self.wait(1.8)
+        self.play(FadeIn(mid_dot), Flash(mid_dot, color=C_GREEN), run_time=1.0)
+        self.play(Write(proof_half), run_time=1.8)
+        self.wait(3.0)
+
+        val_dec.clear_updaters()
+        t_dec.clear_updaters()
+        bar_orb.clear_updaters()
+        self.play(
+            FadeOut(Group(nl, slider_bg, st0, st1, knob_vis, bar_vis, bar_orb, t_lbl, t_dec, v_lbl, val_dec, wrong_dot, wrong_x, mid_dot, proof_half)),
+            run_time=0.9,
+        )
+
+        # --- بخش ۲: شاهکار خلاقانه — کلاویه‌های مینیمال پیانو و موج صوتی زنده (2^{1/12})! ---
+        # یک اکتاو کامل از A4 (440 Hz) تا A5 (880 Hz) = ۱۲ نیم‌پرده (۸ کلید سفید + ۵ کلید سیاه)
+        white_w, white_h = 0.92, 2.25
+        black_w, black_h = 0.56, 1.38
+        piano_y = 0.95
+        start_x = -3.5 * white_w  # مرکز کردن ۸ کلید سفید
+
+        white_keys = VGroup()
+        for w_idx in range(8):
+            k_rect = RoundedRectangle(
+                width=white_w - 0.06,
+                height=white_h,
+                corner_radius=0.07,
+                stroke_color=C_DIM,
+                stroke_width=1.4,
+                fill_color=C_TEXT,
+                fill_opacity=0.09,
+            ).move_to([start_x + w_idx * white_w, piano_y, 0])
+            white_keys.add(k_rect)
+
+        # کلیدهای سیاه بین (0-1: A#), (2-3: C#), (3-4: D#), (5-6: F#), (6-7: G#)
+        black_positions = [0.5, 2.5, 3.5, 5.5, 6.5]
+        black_keys = VGroup()
+        for bp in black_positions:
+            b_rect = RoundedRectangle(
+                width=black_w,
+                height=black_h,
+                corner_radius=0.06,
+                stroke_color=C_HAIR,
+                stroke_width=1.3,
+                fill_color=C_SURFACE,
+                fill_opacity=0.98,
+            ).move_to([start_x + bp * white_w, piano_y + (white_h - black_h) / 2.0, 0])
+            black_keys.add(b_rect)
+
+        # نگاشت ۱۲ نیم‌پرده (k = 0..12) به کلیدهای دقیق پیانو (A4 تا A5)
+        semitone_to_key = [
+            (white_keys[0], False),  # 0: A4
+            (black_keys[0], True),   # 1: A#4
+            (white_keys[1], False),  # 2: B4
+            (white_keys[2], False),  # 3: C5
+            (black_keys[1], True),   # 4: C#5
+            (white_keys[3], False),  # 5: D5
+            (black_keys[2], True),   # 6: D#5
+            (white_keys[4], False),  # 7: E5
+            (white_keys[5], False),  # 8: F5
+            (black_keys[3], True),   # 9: F#5
+            (white_keys[6], False),  # 10: G5
+            (black_keys[4], True),   # 11: G#5
+            (white_keys[7], False),  # 12: A5
+        ]
+
+        a4_tag = MathTex("A_4", color=C_MUTED).scale(0.65).next_to(white_keys[0], UP, buff=0.14)
+        a5_tag = MathTex("A_5", color=C_YELLOW).scale(0.65).next_to(white_keys[7], UP, buff=0.14)
+        piano_grp = VGroup(white_keys, black_keys, a4_tag, a5_tag)
+
+        # موج صوتی زنده زیر پیانو (بسامد پیوسته متناسب با 2^(k/12))
+        semi_t = ValueTracker(0.0)
+        wave_y = -1.35
+
+        def get_sound_wave():
+            k = semi_t.get_value()
+            freq_ratio = 2.0 ** (k / 12.0)  # از 1.0 (440 Hz) تا 2.0 (880 Hz)
+            # موج سینوسی تمیز با پوش نرم در دو لبه (Hann window) تا روی پس‌زمینه مشکی بی‌نقص محو شود
+            wave = ParametricFunction(
+                lambda x: np.array([
+                    x,
+                    wave_y + 0.52 * (0.5 * (1.0 + math.cos(math.pi * x / 5.4))) * math.sin(2.0 * math.pi * 0.42 * freq_ratio * x),
+                    0.0,
+                ]),
+                t_range=[-5.4, 5.4, 0.04],
+                color=C_YELLOW,
+                stroke_width=3.0,
+            )
+            wave_glow = wave.copy().set_stroke(color=C_AMBER, width=9.0, opacity=0.14)
+            return VGroup(wave_glow, wave)
+
+        live_wave = always_redraw(get_sound_wave)
+
+        # نمایشگر زنده بسامد و توان کسری کنار هم در پایین
+        freq_dec = DecimalNumber(440.0, num_decimal_places=1, color=C_YELLOW, font_size=36)
+        freq_dec.add_updater(lambda d: d.set_value(440.0 * (2.0 ** (semi_t.get_value() / 12.0))))
+        hz_lbl = MathTex(r"\text{Hz}", color=C_MUTED).scale(0.85)
+        freq_readout = VGroup(freq_dec, hz_lbl).arrange(RIGHT, buff=0.14).move_to(DOWN * 2.65 + LEFT * 2.2)
+
+        exp_music_lbl = MathTex(r"440 \cdot 2^{\frac{0}{12}}", color=C_TEXT).scale(0.95).move_to(DOWN * 2.65 + RIGHT * 2.1)
+
+        self.play(FadeIn(piano_grp, shift=DOWN * 0.15), FadeIn(live_wave), FadeIn(freq_readout), Write(exp_music_lbl), run_time=1.6)
+        self.wait(1.6)
+
+        # برجسته کردن A4 (۴۴۰ هرتز) و سپس پرش به A5 (۸۸۰ هرتز = دو برابر بسامد = یک اکتاو)
+        self.play(white_keys[0].animate.set_fill(C_YELLOW, opacity=0.45).set_stroke(C_YELLOW, width=2.2), run_time=0.7)
+        self.wait(1.5)
+
+        self.play(
+            white_keys[0].animate.set_fill(C_TEXT, opacity=0.09).set_stroke(C_DIM, width=1.4),
+            white_keys[7].animate.set_fill(C_YELLOW, opacity=0.48).set_stroke(C_YELLOW, width=2.2),
+            semi_t.animate.set_value(12.0),
+            Transform(exp_music_lbl, MathTex(r"440 \cdot 2^{\frac{12}{12}} = 440 \cdot 2^1", color=C_YELLOW).scale(0.92).move_to(exp_music_lbl)),
+            run_time=2.2,
+            rate_func=smooth,
+        )
+        self.wait(2.4)
+
+        # حالا شکستن یک اکتاو به ۱۲ گام مساوی روی کلاویه‌ها (2^{1/12} در هر کلید!)
+        self.play(
+            white_keys[7].animate.set_fill(C_TEXT, opacity=0.09).set_stroke(C_DIM, width=1.4),
+            semi_t.animate.set_value(0.0),
+            Transform(exp_music_lbl, MathTex(r"\times \, 2^{\frac{1}{12}} = \sqrt[12]{2} \approx 1.0595", color=C_GREEN).scale(0.95).move_to(exp_music_lbl)),
+            run_time=1.2,
+        )
+        self.wait(1.2)
+
+        # نواختن پله‌پله گام کروماتیک از A4 تا A5 روی پیانو هم‌زمان با موج صوتی زنده!
+        prev_key = None
+        prev_is_black = False
+        for k_step in range(13):
+            key_mob, is_blk = semitone_to_key[k_step]
+            anims = [
+                semi_t.animate.set_value(float(k_step)),
+                key_mob.animate.set_fill(C_GREEN if k_step < 12 else C_YELLOW, opacity=0.72 if is_blk else 0.48),
+            ]
+            if prev_key is not None:
+                if prev_is_black:
+                    anims.append(prev_key.animate.set_fill(C_SURFACE, opacity=0.98))
+                else:
+                    anims.append(prev_key.animate.set_fill(C_TEXT, opacity=0.09))
+            self.play(*anims, run_time=0.42, rate_func=linear)
+            prev_key = key_mob
+            prev_is_black = is_blk
+
+        self.wait(3.2)
+
+        freq_dec.clear_updaters()
+        self.play(FadeOut(Group(piano_grp, live_wave, freq_readout, exp_music_lbl)), run_time=0.9)
+
+        # --- بخش ۳: رقص نمادها — پرواز فیزیکی مخرج n به روی فرجه رادیکال! ---
+        base_a = MathTex("a", color=C_TEXT).scale(2.4).move_to(LEFT * 0.4 + DOWN * 0.25)
+        m_num = MathTex("m", color=C_YELLOW).scale(1.3).move_to([0.65, 0.92, 0])
+        frac_bar = Line([0.28, 0.48, 0], [1.02, 0.48, 0], stroke_color=C_MUTED, stroke_width=2.6)
+        n_den = MathTex("n", color=C_GREEN).scale(1.3).move_to([0.65, 0.04, 0])
+
+        self.play(Write(base_a), Write(m_num), Create(frac_bar), Write(n_den), run_time=1.6)
+        self.wait(2.2)
+
+        # تعریف موقعیت نهایی در فرم رادیکال: \sqrt[n]{a^m}
+        rad_shell = MathTex(r"\sqrt{\phantom{a^m}}", color=C_MUTED).scale(2.35).move_to(RIGHT * 0.05 + DOWN * 0.05)
+        a_final_pos = rad_shell.get_center() + RIGHT * 0.18 + DOWN * 0.22
+        m_final_pos = a_final_pos + RIGHT * 0.85 + UP * 0.62
+        n_final_pos = rad_shell.get_corner(UL) + RIGHT * 0.34 + DOWN * 0.38
+
+        # پرواز قوسی n به روی فرجه رادیکال، نشستن m کنار a، و رسم رادیکال دور a^m!
+        self.play(
+            FadeOut(frac_bar, scale=0.4),
+            base_a.animate.move_to(a_final_pos),
+            m_num.animate.move_to(m_final_pos).scale(0.95),
+            n_den.animate(path_arc=1.1).move_to(n_final_pos).scale(0.88),
+            Create(rad_shell),
+            run_time=2.2,
+            rate_func=smooth,
+        )
+        self.wait(2.4)
+
+        # نمایش هم‌زمان هر دو چهره کنار هم با خط تساوی مینیمال
+        final_identity = MathTex(r"a^{\frac{m}{n}}", r"=", r"\sqrt[n]{a^m}").scale(1.55).shift(UP * 0.15)
+        final_identity[0].set_color(C_YELLOW)
+        final_identity[1].set_color(C_DIM)
+        final_identity[2].set_color(C_GREEN)
+
+        self.play(ReplacementTransform(VGroup(base_a, m_num, n_den, rad_shell), final_identity), run_time=1.3)
+        sub_m_n = fa_text("صورت = توان   ·   مخرج = فرجه", size=23, color=C_MUTED).next_to(final_identity, DOWN, buff=0.55)
+        self.play(FadeIn(sub_m_n, shift=UP * 0.14), run_time=0.9)
+        self.wait(4.0)
+
+        self.clear_foreground(run_time=0.9)
+
+
+# ==============================================================================
+# فصل ۵: هندسه دو‌بعدی و سه‌بعدی واقعی رادیکال‌ها + رقص رادیکال‌های تودرتو
 # ==============================================================================
 class Scene5GeometricRoots3D(Studio3DScene):
     def construct(self):
-        badge = make_badge("فصل چهارم: هندسه دو‌بعدی و سه‌بعدی رادیکال‌ها", C_PURPLE).to_edge(UP, buff=0.42)
-        self.add_fixed_in_frame_mobjects(badge)
-        self.play(FadeIn(badge, shift=DOWN * 0.18), run_time=0.9)
+        whisper = make_chapter_whisper("هندسه ریشه‌ها در دو و سه بُعد", C_PURPLE)
+        self.add_fixed_in_frame_mobjects(whisper)
+        self.play(FadeIn(whisper, shift=DOWN * 0.12), run_time=0.8)
 
-        # --- بخش ۱: مربع زنده دو‌بعدی مینیمال (زرد گرم + سفید + سبز) ---
+        # --- بخش ۱: مربع زنده مینیمال ---
         area_t = ValueTracker(4.0)
 
         def get_live_square():
-            A = area_t.get_value()
-            side = math.sqrt(A) * 0.85
+            side = math.sqrt(area_t.get_value()) * 0.88
             return Square(
                 side_length=side,
                 stroke_color=C_YELLOW,
-                stroke_width=2.6,
+                stroke_width=2.5,
                 fill_color=C_YELLOW,
-                fill_opacity=0.11,
-            ).move_to(LEFT * 2.5 + DOWN * 0.15)
+                fill_opacity=0.09,
+            ).move_to(LEFT * 2.4 + DOWN * 0.1)
 
         live_sq = always_redraw(get_live_square)
 
-        a_title = fa_text("مساحت مربع", size=23, color=C_MUTED).move_to(RIGHT * 2.8 + UP * 1.45)
-        a_dec = DecimalNumber(4.00, num_decimal_places=2, color=C_YELLOW, font_size=46).next_to(a_title, DOWN, buff=0.22)
+        a_lbl = fa_text("مساحت", size=22, color=C_MUTED).move_to(RIGHT * 2.8 + UP * 1.45)
+        a_dec = DecimalNumber(4.00, num_decimal_places=2, color=C_YELLOW, font_size=48).next_to(a_lbl, DOWN, buff=0.2)
         a_dec.add_updater(lambda d: d.set_value(area_t.get_value()))
 
-        s_title = fa_text("طول ضلع (جذر مساحت)", size=23, color=C_MUTED).move_to(RIGHT * 2.8 + DOWN * 0.3)
-        s_dec = DecimalNumber(2.00, num_decimal_places=2, color=C_GREEN, font_size=46).next_to(s_title, DOWN, buff=0.22)
+        s_lbl = fa_text("طول ضلع (جذر)", size=22, color=C_MUTED).move_to(RIGHT * 2.8 + DOWN * 0.35)
+        s_dec = DecimalNumber(2.00, num_decimal_places=2, color=C_GREEN, font_size=48).next_to(s_lbl, DOWN, buff=0.2)
         s_dec.add_updater(lambda d: d.set_value(math.sqrt(area_t.get_value())))
 
-        sq_formula = MathTex(r"\text{Area} = s^2 \iff s = \sqrt{\text{Area}}", color=C_TEXT).scale(0.95).to_edge(
-            DOWN, buff=0.45
-        )
-        hud_2d = [a_title, a_dec, s_title, s_dec, sq_formula]
+        sq_eq = MathTex(r"A = s^2 \iff s = \sqrt{A}", color=C_TEXT).scale(0.95).to_edge(DOWN, buff=0.5)
+        hud_2d = [a_lbl, a_dec, s_lbl, s_dec, sq_eq]
         self.add_fixed_in_frame_mobjects(*hud_2d)
 
-        self.play(FadeIn(live_sq), *[FadeIn(h) for h in hud_2d], run_time=1.5)
-        self.wait(2.2)
+        self.play(FadeIn(live_sq), *[FadeIn(h) for h in hud_2d], run_time=1.4)
+        self.wait(2.0)
 
         for target_a, pause in [(9.0, 2.0), (2.0, 2.8)]:
             self.play(area_t.animate.set_value(target_a), run_time=2.2, rate_func=smooth)
@@ -791,62 +923,57 @@ class Scene5GeometricRoots3D(Studio3DScene):
 
         a_dec.clear_updaters()
         s_dec.clear_updaters()
-        self.play(FadeOut(live_sq), *[FadeOut(h) for h in hud_2d], run_time=0.9)
+        self.play(FadeOut(live_sq), *[FadeOut(h) for h in hud_2d], run_time=0.85)
         for h in hud_2d:
             self.remove_fixed_in_frame_mobjects(h)
 
-        # --- بخش ۲: مکعب سه‌بعدی واقعی و چرخان (بنفش نرم + طلایی) ---
-        self.move_camera(phi=64 * DEGREES, theta=-42 * DEGREES, run_time=1.8)
+        # --- بخش ۲: مکعب سه‌بعدی واقعی و چرخان (حجم <-> ریشه سوم) ---
+        self.move_camera(phi=64 * DEGREES, theta=-42 * DEGREES, run_time=1.7)
 
         vol_t = ValueTracker(8.0)
         cube_3d = Cube(
             side_length=1.7,
             fill_color=C_PURPLE,
-            fill_opacity=0.22,
+            fill_opacity=0.20,
             stroke_color=C_YELLOW,
-            stroke_width=2.2,
-        ).move_to(LEFT * 1.4 + DOWN * 0.15)
+            stroke_width=2.0,
+        ).move_to(LEFT * 1.4 + DOWN * 0.1)
 
-        v_title = fa_text("حجم مکعب سه‌بعدی", size=23, color=C_MUTED).to_edge(RIGHT, buff=1.0).shift(UP * 1.4)
-        v_dec = DecimalNumber(8.00, num_decimal_places=2, color=C_YELLOW, font_size=46).next_to(v_title, DOWN, buff=0.22)
+        v_lbl = fa_text("حجم مکعب", size=22, color=C_MUTED).to_edge(RIGHT, buff=1.15).shift(UP * 1.4)
+        v_dec = DecimalNumber(8.00, num_decimal_places=2, color=C_YELLOW, font_size=48).next_to(v_lbl, DOWN, buff=0.2)
         v_dec.add_updater(lambda d: d.set_value(vol_t.get_value()))
 
-        e_title = fa_text("طول یال (ریشه سوم حجم)", size=23, color=C_MUTED).to_edge(RIGHT, buff=0.8).shift(DOWN * 0.35)
-        e_dec = DecimalNumber(2.00, num_decimal_places=2, color=C_PURPLE, font_size=46).next_to(e_title, DOWN, buff=0.22)
+        e_lbl = fa_text("طول یال (ریشه سوم)", size=22, color=C_MUTED).to_edge(RIGHT, buff=0.85).shift(DOWN * 0.35)
+        e_dec = DecimalNumber(2.00, num_decimal_places=2, color=C_PURPLE, font_size=48).next_to(e_lbl, DOWN, buff=0.2)
         e_dec.add_updater(lambda d: d.set_value(vol_t.get_value() ** (1.0 / 3.0)))
 
-        cube_formula = MathTex(r"\text{Volume} = s^3 \iff s = \sqrt[3]{\text{Volume}}", color=C_TEXT).scale(0.95).to_edge(
-            DOWN, buff=0.45
-        )
-        hud_3d = [v_title, v_dec, e_title, e_dec, cube_formula]
+        cube_eq = MathTex(r"V = s^3 \iff s = \sqrt[3]{V}", color=C_TEXT).scale(0.95).to_edge(DOWN, buff=0.5)
+        hud_3d = [v_lbl, v_dec, e_lbl, e_dec, cube_eq]
         self.add_fixed_in_frame_mobjects(*hud_3d)
 
-        self.play(Create(cube_3d), *[FadeIn(h) for h in hud_3d], run_time=1.8)
+        self.play(Create(cube_3d), *[FadeIn(h) for h in hud_3d], run_time=1.7)
         self.begin_ambient_camera_rotation(rate=0.28)
-        self.wait(2.2)
+        self.wait(2.0)
 
-        self.play(cube_3d.animate.scale(3.0 / 2.0), vol_t.animate.set_value(27.0), run_time=2.4, rate_func=smooth)
-        self.wait(2.4)
+        self.play(cube_3d.animate.scale(3.0 / 2.0), vol_t.animate.set_value(27.0), run_time=2.3, rate_func=smooth)
+        self.wait(2.2)
         self.play(
             cube_3d.animate.scale((2.0 ** (1.0 / 3.0)) / 3.0),
             vol_t.animate.set_value(2.0),
-            run_time=2.4,
+            run_time=2.3,
             rate_func=smooth,
         )
-        self.wait(3.0)
+        self.wait(2.8)
 
         self.stop_ambient_camera_rotation()
         v_dec.clear_updaters()
         e_dec.clear_updaters()
-        self.play(FadeOut(cube_3d), *[FadeOut(h) for h in hud_3d], run_time=1.0)
+        self.play(FadeOut(cube_3d), *[FadeOut(h) for h in hud_3d], run_time=0.9)
         for h in hud_3d:
             self.remove_fixed_in_frame_mobjects(h)
 
-        # بازگشت به نمای دو‌بعدی مینیمال برای قوانین رادیکال و توانِ توان
+        # بازگشت به نمای دو‌بعدی مینیمال برای اثبات‌های تایپوگرافی خالص (بدون جعبه!)
         self.move_camera(phi=0 * DEGREES, theta=-90 * DEGREES, run_time=1.4)
-
-        sub2 = fa_text("قدرت جادویی تبدیل رادیکال به توان کسری", size=29, color=C_TEXT).shift(UP * 2.15)
-        self.play(FadeIn(sub2, shift=DOWN * 0.18), run_time=0.9)
 
         alg_line = MathTex(
             r"\sqrt{a \cdot b}",
@@ -856,18 +983,19 @@ class Scene5GeometricRoots3D(Studio3DScene):
             r"a^{\frac{1}{2}} \cdot b^{\frac{1}{2}}",
             r"=",
             r"\sqrt{a} \cdot \sqrt{b}",
-        ).scale(1.14).shift(UP * 0.7)
+        ).scale(1.18).shift(UP * 1.05)
         alg_line[0].set_color(C_GREEN)
         alg_line[2].set_color(C_YELLOW)
         alg_line[4].set_color(C_YELLOW)
         alg_line[6].set_color(C_TEXT)
 
         self.play(Write(alg_line), run_time=2.5)
-        self.wait(3.2)
+        self.wait(3.0)
 
-        pow_rule = make_card(r"(a^m)^n = a^{m \cdot n}", "تکرار کشش‌ها = ضرب کردن توان‌ها", C_PURPLE, width=7.2, height=1.5).shift(
-            DOWN * 0.8
-        )
+        # خط جداکننده مویی به جای جعبه
+        sep_line = Line(LEFT * 4.2, RIGHT * 4.2, stroke_color=C_HAIR, stroke_width=1.4).shift(DOWN * 0.15)
+        pow_law = MathTex(r"(a^m)^n = a^{m \cdot n}", color=C_MUTED).scale(0.95).shift(DOWN * 0.78)
+
         nested_eq = MathTex(
             r"\sqrt{\sqrt[3]{a}}",
             r"=",
@@ -876,29 +1004,31 @@ class Scene5GeometricRoots3D(Studio3DScene):
             r"a^{\frac{1}{3} \cdot \frac{1}{2}}",
             r"=",
             r"\sqrt[6]{a}",
-        ).scale(1.12).shift(DOWN * 2.55)
+        ).scale(1.22).shift(DOWN * 1.95)
         nested_eq[0].set_color(C_PURPLE)
-        nested_eq[2].set_color(C_MUTED)
+        nested_eq[2].set_color(C_TEXT)
         nested_eq[4].set_color(C_YELLOW)
         nested_eq[6].set_color(C_GREEN)
 
-        self.play(FadeIn(pow_rule, shift=UP * 0.2), run_time=1.2)
-        self.wait(2.2)
-        self.play(Write(nested_eq), run_time=2.4)
-        self.play(Circumscribe(nested_eq[6], color=C_YELLOW, fade_out=True), run_time=1.2)
+        self.play(Create(sep_line), Write(pow_law), run_time=1.2)
+        self.wait(1.6)
+        self.play(Write(nested_eq), run_time=2.5)
+        self.play(Indicate(nested_eq[6], color=C_YELLOW, scale_factor=1.1), run_time=1.2)
         self.wait(3.8)
 
-        self.clear_all_3d(fixed_list=[badge], run_time=0.9)
+        self.clear_all_3d(fixed_list=[whisper], run_time=0.9)
 
 
 # ==============================================================================
-# فصل ۶: تولد منحنی پیوسته و حل معمای 2^(sqrt(2)) (منحنی طلایی گرم + بنفش + کمی آبی)
+# فصل ۶: شاهکار بصری — چرخش ۹۰ درجه محور فضا برای تولد منحنی y=2^x و حل 2^{\sqrt{2}}
 # ==============================================================================
-class Scene6ContinuousCurve(StudioScene):
+class Scene6AxisRotationCurve(StudioScene):
     def construct(self):
-        badge = make_badge("فصل پنجم: حل معمای توان‌های گنگ", C_PURPLE).to_edge(UP, buff=0.42)
-        self.play(FadeIn(badge, shift=DOWN * 0.18), run_time=0.9)
+        whisper = make_chapter_whisper("تولد منحنی و حل معمای توان گنگ", C_PURPLE)
+        self.play(FadeIn(whisper, shift=DOWN * 0.12), run_time=0.8)
 
+        # --- بخش ۱: چرخش ۹۰ درجه‌ای محور دوم برای ساخت دستگاه مختصات از دل دو دنیای موازی! ---
+        # محور مختصات مقصد را پیشاپیش می‌سازیم تا مختصات دقیق محورهای x و y را بدانیم
         axes = Axes(
             x_range=[-3.2, 3.6, 1],
             y_range=[0, 9.5, 1],
@@ -907,120 +1037,134 @@ class Scene6ContinuousCurve(StudioScene):
             axis_config={
                 "color": C_DIM,
                 "include_numbers": True,
-                "font_size": 23,
+                "font_size": 22,
                 "decimal_number_config": {"color": C_MUTED, "num_decimal_places": 0},
             },
             tips=True,
-        ).shift(DOWN * 0.35 + LEFT * 0.5)
+        ).shift(DOWN * 0.35 + LEFT * 0.45)
 
+        origin_pt = axes.c2p(0, 0)
+        y_len = 5.6
+
+        # دو خط افقی موازی اولیه (دقیقاً امتداد ایده فصل ۲!)
+        horiz_x = Line(LEFT * 4.8, RIGHT * 4.8, stroke_color=C_TEXT, stroke_width=2.2).shift(UP * 1.1)
+        hx_lbl = MathTex("x", color=C_TEXT).scale(0.9).next_to(horiz_x, RIGHT, buff=0.2)
+        hx_ticks = VGroup()
+        for xv in [-2, -1, 0, 1, 2, 3]:
+            px = -4.8 + (xv + 3.2) / 6.8 * 9.6
+            hx_ticks.add(Line([px, 1.0, 0], [px, 1.2, 0], stroke_color=C_TEXT, stroke_width=1.8))
+            hx_ticks.add(MathTex(str(xv), color=C_MUTED).scale(0.65).move_to([px, 1.48, 0]))
+
+        # خط دوم: دنیای فضا (طلایی) به طول y_len که آماده چرخش ۹۰ درجه حول مبدأ است!
+        horiz_y = Line(origin_pt, origin_pt + RIGHT * y_len, stroke_color=C_YELLOW, stroke_width=2.6)
+        hy_lbl = MathTex("2^x", color=C_YELLOW).scale(0.9).next_to(horiz_y, RIGHT, buff=0.2)
+        hy_dots = VGroup()
+        for yv in [1, 2, 4, 8]:
+            py_x = origin_pt[0] + (yv / 9.5) * y_len
+            hy_dots.add(Dot([py_x, origin_pt[1], 0], radius=0.06, color=C_YELLOW))
+        horiz_y_grp = VGroup(horiz_y, hy_dots)
+
+        self.play(Create(horiz_x), Write(hx_lbl), FadeIn(hx_ticks), Create(horiz_y_grp), Write(hy_lbl), run_time=1.7)
+        self.wait(2.2)
+
+        # جادوی بصری: خط x به جایگاه پایین می‌لغزد و خط طلایی فضا ۹۰ درجه پادساعتگرد می‌چرخد و محور y می‌شود!
+        self.play(
+            FadeOut(hx_ticks),
+            FadeOut(hx_lbl),
+            FadeOut(hy_lbl),
+            horiz_x.animate.move_to(axes.x_axis.get_center()),
+            Rotate(horiz_y_grp, angle=PI / 2.0, about_point=origin_pt),
+            run_time=2.2,
+            rate_func=smooth,
+        )
+        self.wait(0.8)
+
+        # جایگزینی نرم با محورهای دقیق و درجه‌بندی‌شده
         x_lbl = MathTex("x", color=C_MUTED).next_to(axes.x_axis.get_end(), RIGHT, buff=0.15)
         y_lbl = MathTex("y = 2^x", color=C_YELLOW).next_to(axes.y_axis.get_end(), UP, buff=0.15)
+        self.play(FadeIn(axes), Write(x_lbl), Write(y_lbl), FadeOut(horiz_x), FadeOut(horiz_y_grp), run_time=1.3)
+        self.wait(1.2)
 
-        self.play(Create(axes), Write(x_lbl), Write(y_lbl), run_time=1.6)
-        self.wait(2.0)
-
-        # گام ۱: نقاط صحیح (سفید گرم)
+        # --- بخش ۲: تولد نقاط صحیح، نیم‌گام‌ها، کسری‌ها و جوش خوردن به منحنی طلایی ---
         int_xs = [-3, -2, -1, 0, 1, 2, 3]
-        int_dots = VGroup(*[Dot(axes.c2p(x, 2 ** x), color=C_TEXT, radius=0.08) for x in int_xs])
-        step_note = fa_text("گام ۱: فقط توان‌های صحیح", size=22, color=C_TEXT).to_corner(UR, buff=0.5).shift(DOWN * 0.55)
+        int_guides = VGroup()
+        int_dots = VGroup()
+        for xv in int_xs:
+            pt = axes.c2p(xv, 2 ** xv)
+            int_guides.add(DashedLine(axes.c2p(xv, 0), pt, color=C_HAIR, stroke_width=1.2))
+            int_dots.add(Dot(pt, color=C_TEXT, radius=0.08))
 
-        self.play(LaggedStart(*[FadeIn(d, scale=1.25) for d in int_dots], lag_ratio=0.18), FadeIn(step_note), run_time=2.0)
-        self.wait(2.8)
-
-        # گام ۲: نیم‌گام‌ها / رادیکال‌ها (سبز مدرن)
-        half_xs = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
-        half_dots = VGroup(*[Dot(axes.c2p(x, 2 ** x), color=C_GREEN, radius=0.07) for x in half_xs])
         self.play(
-            LaggedStart(*[FadeIn(d, scale=1.25) for d in half_dots], lag_ratio=0.15),
-            Transform(step_note, fa_text("گام ۲: افزودن نیم‌گام‌ها (رادیکال‌ها)", size=22, color=C_GREEN).move_to(step_note)),
+            LaggedStart(*[Create(g) for g in int_guides], lag_ratio=0.12),
+            LaggedStart(*[FadeIn(d, scale=1.3) for d in int_dots], lag_ratio=0.12),
             run_time=2.0,
         )
-        self.wait(2.8)
+        self.wait(2.2)
+        self.play(FadeOut(int_guides), run_time=0.7)
 
-        # گام ۳: تمام توان‌های کسری (کمی آبی ملایم به‌عنوان لایه ظریف میانی)
+        # نیم‌گام‌ها (سبز)
+        half_xs = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
+        half_dots = VGroup(*[Dot(axes.c2p(x, 2 ** x), color=C_GREEN, radius=0.07) for x in half_xs])
+        self.play(LaggedStart(*[FadeIn(d, scale=1.25) for d in half_dots], lag_ratio=0.14), run_time=1.8)
+        self.wait(2.0)
+
+        # تمام کسری‌ها (کمی آبی ملایم)
         fine_xs = [k / 8.0 for k in range(-23, 25) if k % 4 != 0]
         fine_dots = VGroup(*[Dot(axes.c2p(x, 2 ** x), color=C_BLUE, radius=0.042) for x in fine_xs])
-        self.play(
-            LaggedStart(*[FadeIn(d, scale=1.1) for d in fine_dots], lag_ratio=0.03),
-            Transform(step_note, fa_text("گام ۳: تمام توان‌های کسری", size=22, color=C_BLUE).move_to(step_note)),
-            run_time=2.2,
-        )
-        self.wait(2.6)
+        self.play(LaggedStart(*[FadeIn(d, scale=1.1) for d in fine_dots], lag_ratio=0.025), run_time=2.0)
+        self.wait(1.8)
 
-        # گام ۴: منحنی پیوسته طلایی گرم!
+        # تولد منحنی پیوسته طلایی
         curve_glow = axes.plot(lambda x: 2 ** x, x_range=[-3.1, 3.22], color=C_AMBER, stroke_width=10, stroke_opacity=0.14)
         curve = axes.plot(lambda x: 2 ** x, x_range=[-3.1, 3.22], color=C_YELLOW, stroke_width=3.2)
-        self.play(
-            Create(curve_glow),
-            Create(curve),
-            FadeOut(fine_dots),
-            FadeOut(half_dots),
-            FadeOut(int_dots),
-            Transform(step_note, fa_text("تولد منحنی پیوسته نمایی!", size=22, color=C_YELLOW).move_to(step_note)),
-            run_time=2.4,
-        )
-        self.wait(2.8)
+        self.play(Create(curve_glow), Create(curve), FadeOut(fine_dots), FadeOut(half_dots), FadeOut(int_dots), run_time=2.3)
+        self.wait(2.2)
 
+        # ردیاب طلایی زنده روی منحنی (با تایپوگرافی خالص بدون جعبه در بالا-چپ)
         x_tracker = ValueTracker(-2.0)
-        tracer_orb = make_glow_orb(C_YELLOW, diameter=0.50, max_alpha=0.84)
+        tracer_orb = make_glow_orb(C_YELLOW, diameter=0.48, max_alpha=0.84)
         tracer_orb.add_updater(lambda m: m.move_to(axes.c2p(x_tracker.get_value(), 2 ** x_tracker.get_value())))
 
-        def get_tracer_lines():
+        def get_hairs():
             xv = x_tracker.get_value()
             yv = 2 ** xv
             pt = axes.c2p(xv, yv)
-            px = axes.c2p(xv, 0)
-            py = axes.c2p(0, yv)
-            d_x = DashedLine(pt, px, color=C_MUTED, stroke_width=1.4)
-            d_y = DashedLine(pt, py, color=C_MUTED, stroke_width=1.4)
-            return VGroup(d_x, d_y)
+            return VGroup(
+                DashedLine(pt, axes.c2p(xv, 0), color=C_MUTED, stroke_width=1.3),
+                DashedLine(pt, axes.c2p(0, yv), color=C_MUTED, stroke_width=1.3),
+            )
 
-        tracer_lines = always_redraw(get_tracer_lines)
-
-        # پنل نمایشگر مینیمال و خنثی
-        panel_bg = RoundedRectangle(
-            width=3.55,
-            height=1.85,
-            corner_radius=0.16,
-            stroke_color=C_BORDER,
-            stroke_width=1.5,
-            fill_color=C_SURFACE,
-            fill_opacity=0.95,
-        ).to_corner(UR, buff=0.45).shift(DOWN * 1.15)
+        hairs = always_redraw(get_hairs)
 
         x_dec = DecimalNumber(-2.000, num_decimal_places=3, color=C_TEXT, font_size=30)
         y_dec = DecimalNumber(0.250, num_decimal_places=3, color=C_YELLOW, font_size=30)
         x_dec.add_updater(lambda d: d.set_value(x_tracker.get_value()))
         y_dec.add_updater(lambda d: d.set_value(2 ** x_tracker.get_value()))
 
-        row_x = VGroup(MathTex("x =", color=C_MUTED).scale(0.84), x_dec).arrange(RIGHT, buff=0.18)
-        row_y = VGroup(MathTex("2^x =", color=C_MUTED).scale(0.84), y_dec).arrange(RIGHT, buff=0.18)
-        panel_rows = VGroup(row_x, row_y).arrange(DOWN, aligned_edge=LEFT, buff=0.28).move_to(panel_bg)
-        panel = VGroup(panel_bg, panel_rows)
+        readout = VGroup(
+            VGroup(MathTex("x =", color=C_MUTED).scale(0.84), x_dec).arrange(RIGHT, buff=0.16),
+            VGroup(MathTex("2^x =", color=C_MUTED).scale(0.84), y_dec).arrange(RIGHT, buff=0.16),
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.22).to_corner(UL, buff=0.65)
 
-        self.play(FadeIn(tracer_lines), FadeIn(tracer_orb), FadeIn(panel), run_time=1.2)
-        self.play(x_tracker.animate.set_value(2.8), run_time=4.5, rate_func=smooth)
-        self.wait(1.8)
+        self.play(FadeIn(hairs), FadeIn(tracer_orb), FadeIn(readout), run_time=1.1)
+        self.play(x_tracker.animate.set_value(2.7), run_time=4.0, rate_func=smooth)
+        self.wait(1.4)
 
-        self.play(
-            Transform(step_note, fa_text("پاسخ معمای اول ویدیو!", size=22, color=C_PURPLE).move_to(step_note)),
-            x_tracker.animate.set_value(1.4),
-            run_time=2.2,
-        )
-        self.wait(2.0)
-
+        # --- بخش ۳: زوم عمیق دوربین روی x = sqrt(2) و حل معمای اول ویدیو! ---
+        self.play(x_tracker.animate.set_value(1.4), run_time=1.8)
         target_pt = axes.c2p(math.sqrt(2), 2 ** math.sqrt(2))
+
         self.play(
-            FadeOut(panel),
-            FadeOut(step_note),
-            self.camera.frame.animate.scale(0.42).move_to(target_pt + RIGHT * 0.4),
+            FadeOut(readout),
+            FadeOut(whisper),
+            self.camera.frame.animate.scale(0.40).move_to(target_pt + RIGHT * 0.42),
             run_time=2.2,
             rate_func=smooth,
         )
 
-        approx_lbl = MathTex(r"2^{1.4} \approx 2.639", color=C_TEXT).scale(0.62).next_to(target_pt, RIGHT, buff=0.35)
+        approx_lbl = MathTex(r"2^{1.4} \approx 2.639", color=C_TEXT).scale(0.60).next_to(target_pt, RIGHT, buff=0.35)
         self.play(Write(approx_lbl), run_time=1.0)
-        self.wait(1.8)
+        self.wait(1.6)
 
         for xv, tex_s, col in [
             (1.41, r"2^{1.41} \approx 2.657", C_YELLOW),
@@ -1029,262 +1173,238 @@ class Scene6ContinuousCurve(StudioScene):
         ]:
             self.play(
                 x_tracker.animate.set_value(xv),
-                Transform(approx_lbl, MathTex(tex_s, color=col).scale(0.62).next_to(target_pt, RIGHT, buff=0.35)),
-                run_time=1.7,
+                Transform(approx_lbl, MathTex(tex_s, color=col).scale(0.60).next_to(target_pt, RIGHT, buff=0.35)),
+                run_time=1.6,
             )
-            self.wait(2.0)
+            self.wait(1.8)
 
-        self.play(Flash(target_pt, color=C_PURPLE, flash_radius=0.35), run_time=1.1)
+        self.play(Flash(target_pt, color=C_PURPLE, flash_radius=0.34), run_time=1.1)
         self.wait(3.0)
 
         x_dec.clear_updaters()
         y_dec.clear_updaters()
         tracer_orb.clear_updaters()
-        self.play(Restore(self.camera.frame), run_time=1.8)
-
-        closing_note = fa_text(
-            "پیوستگی منحنی باعث می‌شود حتی توان‌های گنگ یک مقدار دقیق و یکتا داشته باشند!",
-            size=23,
-            color=C_YELLOW,
-        ).to_edge(DOWN, buff=0.32)
-        self.play(FadeOut(approx_lbl), FadeIn(closing_note, shift=UP * 0.18), run_time=1.0)
-        self.wait(4.6)
+        self.play(Restore(self.camera.frame), FadeOut(approx_lbl), run_time=1.8)
+        self.wait(2.2)
 
         self.clear_foreground(run_time=0.9)
 
 
 # ==============================================================================
-# فصل ۷: فیزیک هسته‌ای — محفظه ۶۴ اتم (سبز مدرن) + مونت‌کارلو گرم + نقطه بنفش
+# فصل ۷: فیزیک هسته‌ای و ۴۰ مسیر مونت‌کارلو (۱۰۰٪ برداری بومی در Manim — بدون Matplotlib!)
 # ==============================================================================
-class Scene7PhysicsInNature(StudioScene):
+class Scene7QuantumDecay(StudioScene):
     def construct(self):
-        badge = make_badge("فصل ششم: در دنیای واقعی و فیزیک هسته‌ای", C_AMBER).to_edge(UP, buff=0.42)
-        self.play(FadeIn(badge, shift=DOWN * 0.18), run_time=0.9)
+        whisper = make_chapter_whisper("در طبیعت و فیزیک هسته‌ای", C_AMBER)
+        self.play(FadeIn(whisper, shift=DOWN * 0.12), run_time=0.8)
 
-        mc_png_path = render_monte_carlo_decay_plot("_mc_decay_hd.png", dpi=360)
-        mc_chart = ImageMobject(mc_png_path).set_width(6.2).move_to(RIGHT * 2.85 + DOWN * 0.25)
+        # سمت چپ: ۶۴ هسته اتمی با چهار گوشه‌گیر مویی (بدون جعبه سنگین)
+        chamber_center = LEFT * 3.65 + DOWN * 0.2
+        brackets = make_corner_brackets(4.5, 4.5, color=C_HAIR, arm=0.4, sw=1.6).move_to(chamber_center)
+        chamber_lbl = fa_text("۶۴ هسته رادیواکتیو", size=21, color=C_MUTED).next_to(brackets, UP, buff=0.22)
 
-        chamber_box = RoundedRectangle(
-            width=4.6,
-            height=4.6,
-            corner_radius=0.2,
-            stroke_color=C_BORDER,
-            stroke_width=1.6,
-            fill_color=C_SURFACE,
-            fill_opacity=0.95,
-        ).shift(LEFT * 3.6 + DOWN * 0.25)
-        chamber_title = fa_text("نمونه رادیواکتیو (۶۴ اتم)", size=21, color=C_MUTED).next_to(chamber_box, UP, buff=0.22)
-
-        orb_template = create_glow_orb_rgba(C_GREEN, size=96, max_alpha=0.62)
-        ring_template = create_radiation_ring_rgba(C_YELLOW, size=128)
+        orb_tpl = create_glow_orb_rgba(C_GREEN, size=96, max_alpha=0.58)
+        ring_tpl = create_radiation_ring_rgba(C_YELLOW, size=128)
 
         atoms = VGroup()
         atom_glows = Group()
         for r in range(8):
             for c in range(8):
-                px = chamber_box.get_left()[0] + 0.55 + c * 0.5
-                py = chamber_box.get_top()[1] - 0.55 - r * 0.5
-                atoms.add(Dot([px, py, 0], radius=0.09, color=C_GREEN))
-                g = ImageMobject(orb_template).set_width(0.32).move_to([px, py, 0]).set_z_index(-1)
-                atom_glows.add(g)
+                px = chamber_center[0] - 1.75 + c * 0.5
+                py = chamber_center[1] + 1.75 - r * 0.5
+                atoms.add(Dot([px, py, 0], radius=0.085, color=C_GREEN))
+                atom_glows.add(ImageMobject(orb_tpl).set_width(0.30).move_to([px, py, 0]).set_z_index(-1))
 
         rng = np.random.default_rng(2026)
         decay_order = list(rng.permutation(64))
 
+        # سمت راست: محورهای مینیمال بومی Manim (کاملاً شارپ در 8K!)
         axes = Axes(
-            x_range=[0, 3.4, 1],
-            y_range=[0, 70, 16],
-            x_length=5.6,
-            y_length=4.4,
+            x_range=[0, 3.3, 1],
+            y_range=[0, 68, 16],
+            x_length=5.8,
+            y_length=4.5,
             axis_config={
                 "color": C_DIM,
                 "include_numbers": True,
-                "font_size": 21,
+                "font_size": 20,
                 "decimal_number_config": {"color": C_MUTED, "num_decimal_places": 0},
             },
             tips=True,
-        ).shift(RIGHT * 2.75 + DOWN * 0.25)
+        ).shift(RIGHT * 2.7 + DOWN * 0.2)
 
-        x_lbl = MathTex(r"t / T", color=C_MUTED).scale(0.84).next_to(axes.x_axis.get_end(), DOWN, buff=0.2)
-        y_lbl = MathTex("N(t)", color=C_MUTED).scale(0.84).next_to(axes.y_axis.get_end(), UP, buff=0.15)
-        law_tex = MathTex(r"N(t) = N_0 \cdot 2^{-\frac{t}{T}}", color=C_YELLOW).scale(1.04).next_to(axes, UP, buff=0.25)
+        x_lbl = MathTex(r"t / T", color=C_MUTED).scale(0.82).next_to(axes.x_axis.get_end(), DOWN, buff=0.2)
+        y_lbl = MathTex("N(t)", color=C_MUTED).scale(0.82).next_to(axes.y_axis.get_end(), UP, buff=0.14)
+        law_tex = MathTex(r"N(t) = N_0 \cdot 2^{-\frac{t}{T}}", color=C_YELLOW).scale(1.05).next_to(axes, UP, buff=0.22)
 
         self.play(
-            Create(chamber_box),
-            FadeIn(chamber_title),
+            Create(brackets),
+            FadeIn(chamber_lbl),
             LaggedStart(*[FadeIn(a, scale=0.6) for a in atoms], lag_ratio=0.012),
             FadeIn(atom_glows),
             Create(axes),
             Write(x_lbl),
             Write(y_lbl),
-            run_time=2.4,
+            run_time=2.3,
         )
-        self.play(Write(law_tex), run_time=1.4)
-        self.wait(2.8)
+        self.play(Write(law_tex), run_time=1.3)
+        self.wait(2.4)
 
         decayed_count = 0
 
-        def decay_batch_with_shockwaves(target_remaining):
+        def decay_batch(target_remaining):
             nonlocal decayed_count
             target_decayed = 64 - target_remaining
-            batch_indices = decay_order[decayed_count:target_decayed]
+            batch = decay_order[decayed_count:target_decayed]
             decayed_count = target_decayed
-
             anims = []
-            shock_rings = []
-            for k, idx in enumerate(batch_indices):
-                anims.append(atoms[idx].animate.set_color(C_DIM).scale(0.62))
+            rings = []
+            for k, idx in enumerate(batch):
+                anims.append(atoms[idx].animate.set_color(C_DIM).scale(0.58))
                 anims.append(FadeOut(atom_glows[idx]))
                 if k < 5:
-                    sr = ImageMobject(ring_template).set_width(0.18).move_to(atoms[idx].get_center())
-                    shock_rings.append(sr)
-            return anims, shock_rings
+                    rings.append(ImageMobject(ring_tpl).set_width(0.16).move_to(atoms[idx].get_center()))
+            return anims, rings
 
-        pt0 = Dot(axes.c2p(0, 64), color=C_GREEN, radius=0.085)
+        pt0 = Dot(axes.c2p(0, 64), color=C_GREEN, radius=0.08)
         self.play(FadeIn(pt0), run_time=0.7)
-        self.wait(1.6)
+        self.wait(1.4)
 
-        seg_group = VGroup(pt0)
+        # واپاشی گام به گام در ۱T، ۲T و ۳T
+        seg_grp = VGroup(pt0)
         lbl_step = None
         for step_t, rem, tex_s in [
-            (1, 32, r"t=1T \Rightarrow 64 \cdot 2^{-1} = 32"),
-            (2, 16, r"t=2T \Rightarrow 64 \cdot 2^{-2} = 16"),
-            (3, 8, r"t=3T \Rightarrow 64 \cdot 2^{-3} = 8"),
+            (1, 32, r"t=1T \implies 64 \cdot 2^{-1} = 32"),
+            (2, 16, r"t=2T \implies 64 \cdot 2^{-2} = 16"),
+            (3, 8, r"t=3T \implies 64 \cdot 2^{-3} = 8"),
         ]:
             seg = axes.plot(lambda t: 64 * (2 ** (-t)), x_range=[step_t - 1, step_t], color=C_YELLOW, stroke_width=3.2)
-            pt = Dot(axes.c2p(step_t, rem), color=C_YELLOW, radius=0.085)
-            seg_group.add(seg, pt)
-            new_lbl = MathTex(tex_s, color=C_TEXT).scale(0.88).to_edge(DOWN, buff=0.35)
-            d_anims, s_rings = decay_batch_with_shockwaves(rem)
+            pt = Dot(axes.c2p(step_t, rem), color=C_YELLOW, radius=0.08)
+            seg_grp.add(seg, pt)
+            new_lbl = MathTex(tex_s, color=C_TEXT).scale(0.86).to_edge(DOWN, buff=0.38)
+            d_anims, s_rings = decay_batch(rem)
             for sr in s_rings:
                 self.add(sr)
-            ring_anims = [FadeOut(sr, scale=3.8) for sr in s_rings]
-
+            r_anims = [FadeOut(sr, scale=3.8) for sr in s_rings]
             if lbl_step is None:
                 lbl_step = new_lbl
-                self.play(*d_anims, *ring_anims, Create(seg), FadeIn(pt), Write(lbl_step), run_time=2.3)
+                self.play(*d_anims, *r_anims, Create(seg), FadeIn(pt), Write(lbl_step), run_time=2.2)
             else:
-                self.play(*d_anims, *ring_anims, Create(seg), FadeIn(pt), Transform(lbl_step, new_lbl), run_time=2.3)
+                self.play(*d_anims, *r_anims, Create(seg), FadeIn(pt), Transform(lbl_step, new_lbl), run_time=2.2)
             for sr in s_rings:
                 self.remove(sr)
-            self.wait(2.5)
+            self.wait(2.2)
 
-        mc_caption = fa_text(
-            "۴۰ شبیه‌سازی مونت‌کارلو: میانگینِ آمارِ کوانتومی دقیقاً روی منحنی نمایی می‌نشیند!",
-            size=21,
-            color=C_YELLOW,
-        ).to_edge(DOWN, buff=0.35)
+        # --- شاهکار برداری بومی: ۳۰ شبیه‌سازی واقعی مونت‌کارلو + باند ۱-سیگما دقیقاً روی همین محور! ---
+        mc_rng = np.random.default_rng(77)
+        t_grid = np.linspace(0.0, 3.15, 72)
+        lam = math.log(2.0)
+
+        # باند اطمینان ۱-سیگما توزیع دوجمله‌ای
+        p_surv = 2.0 ** (-t_grid)
+        mean_n = 64.0 * p_surv
+        std_n = np.sqrt(64.0 * p_surv * (1.0 - p_surv))
+        upper_pts = [axes.c2p(t, min(64.0, m + s)) for t, m, s in zip(t_grid, mean_n, std_n)]
+        lower_pts = [axes.c2p(t, max(0.0, m - s)) for t, m, s in zip(reversed(t_grid), reversed(mean_n), reversed(std_n))]
+        sigma_band = Polygon(*upper_pts, *lower_pts, stroke_width=0, fill_color=C_YELLOW, fill_opacity=0.12).set_z_index(-2)
+
+        mc_paths = VGroup()
+        for _ in range(30):
+            decay_times = mc_rng.exponential(scale=1.0 / lam, size=64)
+            rem_curve = np.sum(decay_times[:, None] > t_grid[None, :], axis=0)
+            pts = [axes.c2p(t, float(n)) for t, n in zip(t_grid, rem_curve)]
+            path = VMobject(stroke_color=C_GREEN, stroke_width=1.1, stroke_opacity=0.16)
+            path.set_points_as_corners(pts)
+            path.set_z_index(-1)
+            mc_paths.add(path)
+
+        mc_note = fa_text("۳۰ آزمایش تصادفی کوانتومی حول منحنی نمایی", size=21, color=C_MUTED).to_edge(DOWN, buff=0.38)
         self.play(
-            FadeOut(axes),
-            FadeOut(x_lbl),
-            FadeOut(y_lbl),
-            FadeOut(seg_group),
             FadeOut(lbl_step),
-            FadeIn(mc_chart, scale=0.96),
-            FadeIn(mc_caption, shift=UP * 0.18),
-            run_time=1.8,
+            FadeIn(sigma_band),
+            LaggedStart(*[Create(p) for p in mc_paths], lag_ratio=0.04),
+            FadeIn(mc_note, shift=UP * 0.12),
+            run_time=2.6,
         )
-        self.wait(4.5)
+        self.wait(4.0)
 
-        self.play(
-            FadeOut(mc_chart),
-            FadeOut(mc_caption),
-            FadeIn(axes),
-            FadeIn(x_lbl),
-            FadeIn(y_lbl),
-            FadeIn(seg_group),
-            run_time=1.3,
-        )
+        # معمای نصفِ نیمه‌عمر (75% خطی اشتباه در برابر 70.7% واقعی)
+        self.play(FadeOut(mc_note), mc_paths.animate.set_stroke(opacity=0.07), run_time=0.9)
 
-        wrong_line = DashedLine(axes.c2p(0, 64), axes.c2p(1, 32), color=C_RED, stroke_width=2.2)
+        wrong_line = DashedLine(axes.c2p(0, 64), axes.c2p(1, 32), color=C_RED, stroke_width=2.0)
         wrong_dot = Dot(axes.c2p(0.5, 48), color=C_RED, radius=0.085)
-        wrong_txt = MathTex(r"75\% \; (48)", color=C_RED).scale(0.75).next_to(wrong_dot, UR, buff=0.14)
-        wrong_x = Cross(wrong_txt, stroke_color=C_RED, stroke_width=2.6)
+        wrong_txt = MathTex(r"75\%", color=C_RED).scale(0.76).next_to(wrong_dot, UR, buff=0.14)
+        wrong_x = Cross(wrong_txt, stroke_color=C_RED, stroke_width=2.5)
 
-        self.play(Create(wrong_line), FadeIn(wrong_dot), Write(wrong_txt), run_time=1.6)
-        self.wait(2.6)
-        self.play(Create(wrong_x), run_time=0.9)
-        self.wait(1.8)
+        self.play(Create(wrong_line), FadeIn(wrong_dot), Write(wrong_txt), run_time=1.5)
+        self.wait(2.4)
+        self.play(Create(wrong_x), run_time=0.8)
+        self.wait(1.6)
 
-        true_pos = axes.c2p(0.5, 64 / math.sqrt(2))
-        true_orb = make_glow_orb(C_PURPLE, diameter=0.52, max_alpha=0.84).move_to(true_pos)
-        true_drop = DashedLine(axes.c2p(0.5, 0), true_pos, color=C_PURPLE, stroke_width=1.6)
+        true_pos = axes.c2p(0.5, 64.0 / math.sqrt(2.0))
+        true_orb = make_glow_orb(C_PURPLE, diameter=0.48, max_alpha=0.84).move_to(true_pos)
+        true_drop = DashedLine(axes.c2p(0.5, 0), true_pos, color=C_PURPLE, stroke_width=1.5)
         true_eq = MathTex(
             r"t = \frac{1}{2}T \implies N_0 \cdot 2^{-\frac{1}{2}} = \frac{N_0}{\sqrt{2}} \approx 70.7\%",
             color=C_PURPLE,
-        ).scale(0.92).to_edge(DOWN, buff=0.35)
+        ).scale(0.92).to_edge(DOWN, buff=0.38)
 
-        self.play(Create(true_drop), FadeIn(true_orb), Flash(true_pos, color=C_PURPLE), Write(true_eq), run_time=2.4)
-        self.wait(5.0)
+        self.play(Create(true_drop), FadeIn(true_orb), Flash(true_pos, color=C_PURPLE), Write(true_eq), run_time=2.2)
+        self.wait(4.8)
 
         self.clear_foreground(run_time=0.9)
 
 
 # ==============================================================================
-# فصل ۸: نقشه یکپارچه مینیمال + فینال سه‌بعدی مارپیچ 2^(it)
+# فصل ۸: منظومه تایپوگرافی بدون جعبه + فینال سه‌بعدی 2^{it} که به دایره فرو می‌پاشد!
 # ==============================================================================
 class Scene8GrandSynthesis3D(Studio3DScene):
     def construct(self):
-        badge = make_badge("جمع‌بندی: یک قانون برای تمام جهان", C_YELLOW).to_edge(UP, buff=0.42)
-        self.add_fixed_in_frame_mobjects(badge)
-        self.play(FadeIn(badge, shift=DOWN * 0.18), run_time=0.9)
+        whisper = make_chapter_whisper("یک قانون برای تمام جهان", C_YELLOW)
+        self.add_fixed_in_frame_mobjects(whisper)
+        self.play(FadeIn(whisper, shift=DOWN * 0.12), run_time=0.8)
 
-        # هسته مرکزی مینیمال طلایی
-        core_aura = make_soft_aura(C_AMBER, width=6.0, height=2.6, max_alpha=0.22).move_to(ORIGIN + DOWN * 0.1)
-        core_box = RoundedRectangle(
-            width=4.3,
-            height=1.5,
-            corner_radius=0.22,
-            stroke_color=C_YELLOW,
-            stroke_width=2.2,
-            fill_color=C_SURFACE,
-            fill_opacity=0.98,
-        ).move_to(ORIGIN + DOWN * 0.1)
-        core_tex = MathTex(r"a^{x + y} = a^x \cdot a^y", color=C_YELLOW).scale(1.12).move_to(core_box)
-        core = VGroup(core_box, core_tex)
+        # --- بخش ۱: منظومه مینیمال بدون جعبه (تایپوگرافی خالص + رشته‌های مویی شعاعی) ---
+        core_aura = make_soft_aura(C_AMBER, width=5.6, height=2.2, max_alpha=0.22).move_to(ORIGIN)
+        core_tex = MathTex(r"a^{x + y} = a^x \cdot a^y", color=C_YELLOW).scale(1.32).move_to(ORIGIN)
+        core_ring = RoundedRectangle(
+            width=4.2, height=1.25, corner_radius=0.62, stroke_color=C_HAIR, stroke_width=1.4, fill_opacity=0
+        ).move_to(ORIGIN)
 
-        self.play(FadeIn(core_aura), FadeIn(core, scale=0.9), run_time=1.3)
-        self.wait(2.5)
+        self.play(FadeIn(core_aura), Write(core_tex), Create(core_ring), run_time=1.4)
+        self.wait(2.2)
 
-        # توزیع متعادل پالت گرم و خنثی در ۶ شاخه (سبز، قرمز، بنفش، زرد، کمی آبی، سفید گرم)
-        branches_data = [
-            (r"a^0 = 1", "صفر گام", C_GREEN, [-4.5, 2.0, 0]),
-            (r"a^{-n} = \frac{1}{a^n}", "گام به عقب", C_RED, [-4.75, -0.1, 0]),
-            (r"(a^m)^n = a^{m \cdot n}", "بسته‌های تکراری", C_PURPLE, [-4.5, -2.2, 0]),
-            (r"a^{\frac{1}{n}} = \sqrt[n]{a}", "شکستن گام", C_YELLOW, [4.5, 2.0, 0]),
-            (r"a^{\frac{m}{n}} = \sqrt[n]{a^m}", "توان و فرجه", C_BLUE, [4.75, -0.1, 0]),
-            (r"a^{\sqrt{2}}", "پیوستگی کامل", C_AMBER, [4.5, -2.2, 0]),
+        branches = [
+            (r"a^0 = 1", C_GREEN, [-4.3, 2.0, 0]),
+            (r"a^{-n} = \frac{1}{a^n}", C_RED, [-4.7, 0.0, 0]),
+            (r"(a^m)^n = a^{m \cdot n}", C_PURPLE, [-4.3, -2.0, 0]),
+            (r"a^{\frac{1}{n}} = \sqrt[n]{a}", C_YELLOW, [4.3, 2.0, 0]),
+            (r"a^{\frac{m}{n}} = \sqrt[n]{a^m}", C_BLUE, [4.7, 0.0, 0]),
+            (r"a^{\sqrt{2}}", C_AMBER, [4.3, -2.0, 0]),
         ]
 
-        branch_nodes = VGroup()
-        branch_lines = VGroup()
-        for tex_s, fa_s, col, pos in branches_data:
-            node = make_card(tex_s, fa_s, col, width=3.45, height=1.38, formula_scale=0.88, sub_size=19).move_to(pos)
-            start = core_box.get_left() if pos[0] < 0 else core_box.get_right()
-            end = node.get_right() if pos[0] < 0 else node.get_left()
-            conn = Line(start, end, stroke_color=C_BORDER, stroke_width=1.8)
-            branch_lines.add(conn)
-            branch_nodes.add(node)
+        for tex_s, col, pos in branches:
+            node = MathTex(tex_s, color=col).scale(1.08).move_to(pos)
+            # رشته اتصال مویی از حاشیه حلقه مرکزی به سمت فرمول
+            p_start = core_ring.get_left() if pos[0] < 0 else core_ring.get_right()
+            p_end = node.get_right() + RIGHT * 0.25 if pos[0] < 0 else node.get_left() + LEFT * 0.25
+            filament = Line(p_start, p_end, stroke_color=C_HAIR, stroke_width=1.4)
+            end_dot = Dot(p_end, radius=0.045, color=col)
+            self.play(Create(filament), FadeIn(end_dot), Write(node), run_time=1.05)
+            self.wait(1.3)
 
-        for conn, node in zip(branch_lines, branch_nodes):
-            self.play(Create(conn), FadeIn(node, scale=0.92), run_time=1.1)
-            self.wait(1.5)
+        self.play(Indicate(core_tex, color=C_TEXT, scale_factor=1.06), run_time=1.3)
+        self.wait(3.8)
 
-        self.play(Indicate(core, color=C_YELLOW, scale_factor=1.05), run_time=1.3)
-        self.wait(4.0)
+        self.clear_all_3d(fixed_list=[whisper], run_time=0.95)
 
-        self.clear_all_3d(fixed_list=[badge], run_time=1.0)
-
-        # فینال تیزر اپیزود بعد: مارپیچ سه‌بعدی 2^(i*t) با بنفش نرم و طلایی
-        teaser_q = fa_text("اما یک معمای بزرگ‌تر هنوز باقی مانده...", size=29, color=C_MUTED).to_edge(UP, buff=0.55)
-        imag_exp = MathTex(r"2^{i t} = \cos(t \ln 2) + i\sin(t \ln 2)", color=C_PURPLE).scale(0.95).next_to(
-            teaser_q, DOWN, buff=0.3
-        )
-        imag_short = MathTex(r"2^i = \; ?", color=C_PURPLE).scale(1.9).move_to(UP * 0.2)
-        phase_wheel = ImageMobject(create_complex_phase_wheel_rgba(size=420)).set_width(3.4).move_to(DOWN * 1.65)
+        # --- بخش ۲: تیزر اپیزود بعد — چرخ فاز و مارپیچ سه‌بعدی 2^{it} ---
+        teaser_q = fa_text("اما یک معمای بزرگ‌تر هنوز باقی مانده...", size=28, color=C_MUTED).to_edge(UP, buff=0.6)
+        imag_short = MathTex(r"2^i = \; ?", color=C_PURPLE).scale(1.95).move_to(UP * 0.2)
+        phase_wheel = ImageMobject(create_complex_phase_wheel_rgba(size=420)).set_width(3.3).move_to(DOWN * 1.65)
 
         self.add_fixed_in_frame_mobjects(teaser_q, imag_short)
-        self.play(FadeIn(teaser_q, shift=DOWN * 0.18), run_time=1.1)
+        self.play(FadeIn(teaser_q, shift=DOWN * 0.16), run_time=1.1)
         self.wait(1.6)
         self.play(Write(imag_short), FadeIn(phase_wheel, scale=0.85), run_time=1.6)
         self.wait(2.4)
@@ -1292,9 +1412,13 @@ class Scene8GrandSynthesis3D(Studio3DScene):
         self.play(FadeOut(imag_short), FadeOut(phase_wheel), run_time=0.9)
         self.remove_fixed_in_frame_mobjects(imag_short)
 
+        imag_exp = MathTex(r"2^{i t} = \cos(t \ln 2) + i\sin(t \ln 2)", color=C_PURPLE).scale(0.95).next_to(
+            teaser_q, DOWN, buff=0.28
+        )
         self.add_fixed_in_frame_mobjects(imag_exp)
         self.play(Write(imag_exp), run_time=1.3)
 
+        # ورود سینمایی به فضای سه‌بعدی
         self.move_camera(phi=68 * DEGREES, theta=-48 * DEGREES, run_time=1.8)
 
         axes3d = ThreeDAxes(
@@ -1304,7 +1428,7 @@ class Scene8GrandSynthesis3D(Studio3DScene):
             x_length=7.5,
             y_length=3.6,
             z_length=3.6,
-            axis_config={"color": C_DIM, "stroke_width": 1.6},
+            axis_config={"color": C_DIM, "stroke_width": 1.5},
         ).shift(DOWN * 0.35)
 
         ln2 = math.log(2.0)
@@ -1320,35 +1444,30 @@ class Scene8GrandSynthesis3D(Studio3DScene):
             lambda t: axes3d.c2p(-3.5 + 7.0 * (t / t_max), 1.35 * math.cos(t * ln2), 1.35 * math.sin(t * ln2)),
             t_range=[0.0, t_max, 0.08],
             color=C_YELLOW,
-            stroke_width=8.5,
+            stroke_width=8.0,
             stroke_opacity=0.14,
         )
-        end_dot = Dot3D(
-            point=axes3d.c2p(3.5, 1.35, 0.0),
-            radius=0.10,
-            color=C_YELLOW,
-        )
+        end_dot = Dot3D(point=axes3d.c2p(3.5, 1.35, 0.0), radius=0.10, color=C_YELLOW)
 
-        hint_fa = fa_text("وقتی توان موهومی شود، فضا دیگر کش نمی‌آید... می‌چرخد!", size=25, color=C_TEXT).to_edge(
-            DOWN, buff=0.35
+        hint_fa = fa_text("وقتی توان موهومی شود، فضا دیگر کش نمی‌آید... می‌چرخد!", size=24, color=C_TEXT).to_edge(
+            DOWN, buff=0.38
         )
         self.add_fixed_in_frame_mobjects(hint_fa)
 
         self.play(Create(axes3d), run_time=1.2)
-        self.play(Create(helix_glow), Create(helix), FadeIn(hint_fa, shift=UP * 0.18), run_time=3.2, rate_func=smooth)
+        self.play(Create(helix_glow), Create(helix), FadeIn(hint_fa, shift=UP * 0.16), run_time=3.2, rate_func=smooth)
         self.play(FadeIn(end_dot), run_time=0.6)
         self.wait(1.8)
 
+        # چرخش نهایی دوربین به روبه‌روی محور زمان تا مارپیچ سه‌بعدی تبدیل به دایره خالص شود!
         self.move_camera(phi=90 * DEGREES, theta=0 * DEGREES, run_time=2.8, rate_func=smooth)
         self.wait(2.4)
 
-        outro = fa_text("سابسکرایب کنید تا در اپیزود بعدی این راز را باز کنیم!", size=25, color=C_YELLOW).to_edge(
-            DOWN, buff=0.35
-        )
+        outro = fa_text("در اپیزود بعدی این راز را باز می‌کنیم", size=24, color=C_YELLOW).to_edge(DOWN, buff=0.38)
         self.play(FadeOut(hint_fa), run_time=0.6)
         self.remove_fixed_in_frame_mobjects(hint_fa)
         self.add_fixed_in_frame_mobjects(outro)
-        self.play(FadeIn(outro, shift=UP * 0.18), run_time=1.0)
+        self.play(FadeIn(outro, shift=UP * 0.16), run_time=1.0)
         self.wait(4.2)
 
         self.clear_all_3d(fixed_list=[teaser_q, imag_exp, outro], run_time=1.0)
