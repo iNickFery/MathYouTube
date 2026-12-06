@@ -6,3 +6,5 @@ __pycache__/
 manim.cfg
 concat_list.txt
 *.mp4
+
+_mc_decay_hd.png
