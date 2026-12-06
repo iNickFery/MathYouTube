@@ -80,7 +80,8 @@ jobs:
             libcairo2-dev libpango1.0-dev fontconfig fonts-ibm-plex \
             texlive-latex-base texlive-latex-recommended texlive-latex-extra \
             texlive-fonts-recommended texlive-science texlive-binaries \
-            texlive-xetex dvipng lmodern
+            texlive-xetex texlive-plain-generic dvisvgm dvipng lmodern
+          apt-get install -y --no-install-recommends preview-latex-style || true
           rm -rf /var/lib/apt/lists/*
 
       - name: Setup Unified Python 3.12 Studio Environment via uv (Zero venv conflicts)
@@ -143,6 +144,8 @@ jobs:
         run: |
           grep PRETTY_NAME /etc/os-release
           which python3 manim ffmpeg xelatex dvisvgm
+          dvisvgm --version
+          kpsewhich standalone.cls preview.sty unicode-math.sty fontspec.sty
           ffmpeg -version | awk 'NR==1{print}'
           manim --version
           python3 -c "import manim, numpy, scipy, matplotlib, PIL; print('ALL STUDIO LIBRARIES OK!')"
